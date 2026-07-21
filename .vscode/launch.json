@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run/Debug Super Mario Land Modern",
+      "type": "lldb",
+      "request": "launch",
+      "program": "${workspaceFolder}/build-debug/native-gb-super-mario-land-modern",
+      "args": [
+        "--rom",
+        "${workspaceFolder}/roms/Super Mario Land (World) (Rev A).gb"
+      ],
+      "stopOnEntry": false,
+      "cwd": "${workspaceFolder}",
+      "terminal": "console",
+      "internalConsoleOptions": "neverOpen",
+      "preLaunchTask": "native-gb-sml-modern: build dev",
+      "sourceLanguages": ["c++"]
+    }
+  ]
+}

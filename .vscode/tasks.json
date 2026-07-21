@@ -1,0 +1,34 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "native-gb-sml-modern: configure dev",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--preset", "dev"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$gcc", "$msCompile"]
+    },
+    {
+      "label": "native-gb-sml-modern: build dev",
+      "type": "process",
+      "command": "cmake",
+      "args": ["--build", "--preset", "dev", "--parallel"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": ["native-gb-sml-modern: configure dev"],
+      "dependsOrder": "sequence",
+      "problemMatcher": ["$gcc", "$msCompile"],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "native-gb-sml-modern: test dev",
+      "type": "process",
+      "command": "ctest",
+      "args": ["--preset", "dev"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": ["native-gb-sml-modern: build dev"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    }
+  ]
+}
