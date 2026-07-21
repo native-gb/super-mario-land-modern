@@ -6,6 +6,11 @@ This project follows the clean, direct shape of Tetris Modern while retaining
 Super Mario Land's larger world domains. It does not copy the reference port's
 single private simulation class or introduce an application aggregate.
 
+This document describes the shape to preserve and finish; it is not a claim
+that every current domain has completed its readability audit. The remaining
+work and acceptance criteria are recorded in
+[`POST_FUNCTIONALITY_FINISHING_PASS.md`](POST_FUNCTIONALITY_FINISHING_PASS.md).
+
 ```text
 main.cpp
   owns immutable Content

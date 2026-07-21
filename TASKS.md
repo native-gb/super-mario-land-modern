@@ -207,7 +207,10 @@ in order so one presentation correction cannot conceal another.
 - [ ] Normal and expert Expanded controller playthroughs at several zooms.
 - [x] Triage and close WPT-001 through WPT-033 from the 2026-07-20 Expanded
   widescreen/Wide-view campaign report.
-- [x] Final C+- simplicity and comment-style audit.
+- [ ] Complete the dedicated post-functionality architecture, naming,
+  readability, and comment-style pass in
+  `docs/POST_FUNCTIONALITY_FINISHING_PASS.md`. The public release is the
+  behavioral baseline, not evidence that this source-quality gate is complete.
 - [x] Documentation and legal-boundary audit.
 
 ## Distribution and website release

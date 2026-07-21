@@ -57,6 +57,7 @@ in [PLAN.md](PLAN.md), with evidence tracked in [TASKS.md](TASKS.md).
 The primary design and release-boundary records are:
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Post-functionality finishing pass](docs/POST_FUNCTIONALITY_FINISHING_PASS.md)
 - [Expanded world](docs/EXPANDED_WORLD.md)
 - [Actor policy workbook](docs/ACTOR_POLICY_WORKBOOK.md)
 - [Distribution boundary](docs/DISTRIBUTION_BOUNDARY.md)
