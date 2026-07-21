@@ -46,13 +46,11 @@ part of the level.
 
 ## Development status
 
-Active implementation. Exact ROM validation and the immutable campaign,
-graphics, actor, demo, and audio catalogs are in place. The deterministic game
-currently covers the common player, terrain, item, projectile, actor, room,
-death, and goal paths; the native SDL/Gubsy host renders Original and Expanded
-views. Exceptional campaign flow, exact presentation/audio, persistence, and
-the final acceptance passes remain in progress. The completion contract lives
-in [PLAN.md](PLAN.md), with evidence tracked in [TASKS.md](TASKS.md).
+Release candidate. Exact ROM validation, immutable typed content, the complete
+campaign flow, Original and Expanded world policies, native presentation/audio,
+persistence, and developer tooling are implemented. Automated acceptance
+evidence is tracked in [TASKS.md](TASKS.md); the remaining release work is the
+documented human controller playthrough matrix and external IP review.
 
 The primary design and release-boundary records are:
 
@@ -176,12 +174,12 @@ default Enhanced choices with separate toggles and deterministic fixed storage.
 
 ```text
 src/content/       ROM validation and immutable typed extraction
-src/game/          deterministic game, world, player, actor, and flow domains
-src/video/         original and expanded composition, cameras, and effects
+src/game/          deterministic state plus concrete play/actor/flow domains
+src/video/         shared composition plus GPU-atlas and CPU output paths
 src/audio/         SML music/effect driver and SDL output
 src/storage/       persistent player data
 src/settings.*     presets and saved choices
-src/frame.*        timing, buffered input, rendering, and frame helpers
+src/frame.*        host timing, buffered input, and frame pacing
 src/window.*       SDL/Gubsy window, events, and display requests
 src/main.cpp       direct domain ownership and explicit three-phase loop
 tests/             domain, content, render, audio, controller, and policy tests

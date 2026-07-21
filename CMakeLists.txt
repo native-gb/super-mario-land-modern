@@ -45,39 +45,78 @@ endfunction()
 add_library(sml-modern-content STATIC
     src/content/actors.cpp
     src/content/audio.cpp
+    src/content/audio_effects.cpp
+    src/content/audio_music.cpp
     src/content/audit.cpp
     src/content/catalog.cpp
     src/content/demos.cpp
     src/content/game_resources.cpp
+    src/content/game_actor_resources.cpp
+    src/content/game_level_resources.cpp
     src/content/graphics.cpp
     src/content/hash.cpp
+    src/content/level_metadata.cpp
+    src/content/level_terrain.cpp
     src/content/levels.cpp
     src/content/presentation.cpp
+    src/content/presentation_bonus.cpp
+    src/content/presentation_ending.cpp
+    src/content/presentation_layout.cpp
     src/content/rom.cpp
     src/content/sprites.cpp
+    src/content/tile_roles.cpp
 )
 target_include_directories(sml-modern-content PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 sml_modern_target_defaults(sml-modern-content)
 
 add_library(sml-modern-game STATIC
-    src/game/actors.cpp
+    src/game/actor_kind.cpp
+    src/game/actor_combat.cpp
+    src/game/actor_contacts.cpp
+    src/game/actor_hits.cpp
+    src/game/actor_interpreter.cpp
+    src/game/actor_lifecycle.cpp
+    src/game/actor_movement.cpp
+    src/game/actor_orientation.cpp
+    src/game/actor_platforms.cpp
+    src/game/actor_policy.cpp
+    src/game/actor_runtime.cpp
+    src/game/actor_rewards.cpp
+    src/game/actor_spawning.cpp
     src/game/bonus.cpp
     src/game/camera.cpp
+    src/game/completion.cpp
+    src/game/death.cpp
     src/game/entities.cpp
+    src/game/entity_activation.cpp
     src/game/encounter.cpp
     src/game/ending.cpp
     src/game/ending_final.cpp
-    src/game/flow.cpp
+    src/game/game_over.cpp
     src/game/input.cpp
+    src/game/item_effects.cpp
     src/game/items.cpp
+    src/game/level_start.cpp
+    src/game/pipe.cpp
+    src/game/play.cpp
+    src/game/player_collision.cpp
+    src/game/player_motion.cpp
     src/game/player.cpp
+    src/game/player_power.cpp
+    src/game/powerup_motion.cpp
+    src/game/powerup_flower.cpp
+    src/game/powerup_star.cpp
+    src/game/powerup_walking.cpp
     src/game/powerups.cpp
     src/game/projectiles.cpp
     src/game/replay.cpp
     src/game/rules.cpp
+    src/game/session.cpp
     src/game/state.cpp
     src/game/title.cpp
     src/game/vehicle.cpp
+    src/game/vehicle_motion.cpp
+    src/game/vehicle_projectiles.cpp
     src/game/world.cpp
 )
 target_include_directories(sml-modern-game PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
@@ -90,16 +129,24 @@ add_library(sml-modern-storage STATIC
 target_include_directories(sml-modern-storage PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 sml_modern_target_defaults(sml-modern-storage)
 
-add_library(sml-modern-settings STATIC src/settings.cpp)
+add_library(sml-modern-settings STATIC
+    src/settings.cpp
+    src/settings_io.cpp
+)
 target_include_directories(sml-modern-settings PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(sml-modern-settings PUBLIC sml-modern-game sml-modern-storage)
 sml_modern_target_defaults(sml-modern-settings)
 
 add_library(sml-modern-presentation STATIC
+    src/video/actors.cpp
+    src/video/bonus.cpp
     src/video/ending.cpp
     src/video/frame.cpp
+    src/video/frame_layout.cpp
     src/video/hud.cpp
     src/video/interpolation.cpp
+    src/video/interpolation_boulder.cpp
+    src/video/raster.cpp
 )
 target_include_directories(sml-modern-presentation PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(sml-modern-presentation PUBLIC sml-modern-game sml-modern-content)
@@ -145,10 +192,12 @@ if(SML_MODERN_BUILD_EXECUTABLE)
 
     add_library(sml-modern-audio STATIC
         src/audio/director.cpp
+        src/audio/director_music.cpp
         src/audio/driver.cpp
         src/audio/driver_effects.cpp
         src/audio/driver_music.cpp
         src/audio/output.cpp
+        src/audio/output_mix.cpp
     )
     target_include_directories(sml-modern-audio PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(sml-modern-audio PUBLIC
@@ -158,7 +207,10 @@ if(SML_MODERN_BUILD_EXECUTABLE)
     add_library(sml-modern-scenario STATIC
         src/tools/scenario_input.cpp
         src/tools/scenario_setup.cpp
+        src/tools/scenario_setup_parse.cpp
         src/tools/scenario_observation.cpp
+        src/tools/scenario_observation_actors.cpp
+        src/tools/scenario_observation_names.cpp
     )
     target_include_directories(sml-modern-scenario PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src" PRIVATE
         "${SML_MODERN_GUBSY_DIR}/third_party")
@@ -188,13 +240,28 @@ if(SML_MODERN_BUILD_EXECUTABLE)
     sml_modern_target_defaults(sml-modern-controller-scenario-trace)
 
     add_library(sml-modern-host STATIC
+        src/controls_bindings.cpp
+        src/controls_devices.cpp
         src/controls_menu.cpp
+        src/debug_commands.cpp
+        src/debug_panel_entities.cpp
+        src/debug_panel_host.cpp
+        src/debug_panel_setup.cpp
         src/debug_menu.cpp
         src/debug_layout.cpp
         src/debug_overlay.cpp
+        src/debug_overlay_entities.cpp
+        src/debug_overlay_terrain.cpp
+        src/debug_overlay_view.cpp
+        src/debug_panels.cpp
         src/frame.cpp
         src/launch_options.cpp
+        src/storage/autosave.cpp
         src/video/output.cpp
+        src/video/output_cpu.cpp
+        src/video/output_gpu.cpp
+        src/video/presentation.cpp
+        src/view_commands.cpp
         src/window.cpp
     )
     target_include_directories(sml-modern-host PUBLIC
@@ -263,6 +330,8 @@ add_executable(sml-modern-presentation-capture
     src/tools/presentation_capture.cpp
     src/tools/presentation_capture_ending.cpp
     src/tools/presentation_capture_flow.cpp
+    src/tools/presentation_capture_outcomes.cpp
+    src/tools/presentation_capture_pipe.cpp
     src/tools/presentation_capture_rooms.cpp
 )
 target_link_libraries(sml-modern-presentation-capture PRIVATE sml-modern-presentation)

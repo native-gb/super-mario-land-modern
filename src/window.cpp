@@ -78,6 +78,16 @@ bool initialize_window(GubsyRuntime& runtime, GubsyFrame& frame,
     return true;
 }
 
+bool initialize_window(HostWindow& window, const std::filesystem::path& data_root,
+                       const WindowConfig& window_config) {
+    if (!initialize_window(window.runtime, window.frame, data_root, window_config))
+        return false;
+    window.vsync = window_config.vsync;
+    (void)SDL_SetRenderVSync(window.frame.renderer, window.vsync ? 1 : 0);
+    window.active = window_active(window.frame.window);
+    return true;
+}
+
 bool window_active(SDL_Window* window) {
     if (window == nullptr)
         return false;
@@ -144,12 +154,38 @@ WindowInput poll_window_events(GubsyRuntime& runtime, const GubsyFrame& frame, b
     return input;
 }
 
+WindowInput poll_window_events(HostWindow& window, bool wait_for_event) {
+    return poll_window_events(window.runtime, window.frame, window.active, wait_for_event);
+}
+
+void update_window(HostWindow& window, double elapsed) {
+    gubsy_update_runtime(window.runtime, static_cast<float>(elapsed));
+    window.frame = gubsy_get_frame(window.runtime);
+}
+
+bool draw_window(HostWindow& window) {
+    return gubsy_draw_frame_to_window(window.runtime);
+}
+
+void present_window(HostWindow& window) {
+    gubsy_present_frame(window.runtime);
+}
+
+void apply_window_settings(HostWindow& window, bool vsync, DisplayRequest request) {
+    if (window.vsync != vsync) {
+        window.vsync = vsync;
+        (void)SDL_SetRenderVSync(window.frame.renderer, window.vsync ? 1 : 0);
+    }
+
+    apply_window_request(window.frame.window, request);
+}
+
 void apply_window_request(SDL_Window* window, DisplayRequest request) {
     if (window == nullptr || request == DisplayRequest::none)
         return;
     if (request == DisplayRequest::toggle_fullscreen) {
-        const bool fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-        (void)SDL_SetWindowFullscreen(window, !fullscreen);
+        const bool is_fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+        (void)SDL_SetWindowFullscreen(window, !is_fullscreen);
         return;
     }
 
@@ -161,6 +197,15 @@ void apply_window_request(SDL_Window* window, DisplayRequest request) {
     else if (request == DisplayRequest::window_1920)
         (void)SDL_SetWindowSize(window, 1920, 1080);
     (void)SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+}
+
+bool fullscreen(const HostWindow& window) {
+    return window.frame.window != nullptr &&
+           (SDL_GetWindowFlags(window.frame.window) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
+void shutdown_window(HostWindow& window) {
+    shutdown_window(window.runtime);
 }
 
 void shutdown_window(GubsyRuntime& runtime) {

@@ -17,7 +17,14 @@ void expect(bool condition) {
 
 bool has_event(const sml::GameState& game, sml::EventType type, int value) {
     for (const sml::GameEvent& event : game.events.items) {
-        if (event.type == type && event.value == value)
+        if (event.type != type)
+            continue;
+        if (type == sml::EventType::actor_music_requested) {
+            if (event.music_cue.value == value)
+                return true;
+            continue;
+        }
+        if (event.value == value)
             return true;
     }
     return false;
@@ -29,14 +36,15 @@ sml::Entity actor_entity(const sml::GameState& game, std::uint8_t actor,
     const sml::ActorResource& definition = game.resources.actors[actor];
     sml::Entity entity;
     entity.id = {0x8000'0000U};
-    entity.actor = actor;
-    entity.authored_actor = actor;
+    entity.actor = sml::actor_kind(actor);
+    entity.authored_actor = sml::actor_kind(actor);
     entity.lifecycle = sml::EntityLifecycle::active;
     entity.authored_position = position;
     entity.position = position;
-    entity.flags = definition.flags;
-    entity.dimensions = definition.dimensions;
-    entity.health = definition.health;
+    entity.movement = definition.movement;
+    entity.bounds = definition.bounds;
+    entity.health = definition.hit_points;
+    entity.reward = definition.reward;
     return entity;
 }
 
@@ -47,11 +55,11 @@ void test_ground_boss(sml::GameResources resources, std::uint8_t actor) {
     game.entities.entities.push_back(actor_entity(game, actor));
     sml::Entity& boss = game.entities.entities.back();
     expect(sml::encounter_policy(game).kind == sml::EncounterKind::boss_arena);
-    const unsigned hits = static_cast<unsigned>(boss.health & 0x3F) + 1U;
+    const unsigned hits = static_cast<unsigned>(boss.health) + 1U;
     for (unsigned hit = 0; hit < hits; ++hit)
         expect(sml::hit_actor_with_superball(game, boss));
-    expect(boss.actor == 0x4F && game.session.score == 5'000 &&
-           game.combat.score_floaties.front().control == 0x50);
+    expect(boss.actor == sml::ActorKind::defeated_boss && game.session.score == 5'000 &&
+           game.combat.score_floaties.front().score == sml::ScoreKind::points_5000);
 }
 
 void test_vehicle_boss(sml::GameResources resources, std::uint8_t actor, std::uint8_t replacement) {
@@ -60,11 +68,11 @@ void test_vehicle_boss(sml::GameResources resources, std::uint8_t actor, std::ui
     expect(sml::start_level(game, 5));
     game.entities.entities.push_back(actor_entity(game, actor));
     sml::Entity& boss = game.entities.entities.back();
-    const unsigned hits = static_cast<unsigned>(boss.health & 0x3F) + 1U;
+    const unsigned hits = static_cast<unsigned>(boss.health) + 1U;
     sml::VehicleHit result = sml::VehicleHit::immune;
     for (unsigned hit = 0; hit < hits; ++hit)
         result = sml::hit_actor_with_vehicle(game, boss);
-    expect(result == sml::VehicleHit::defeated && boss.actor == replacement &&
+    expect(result == sml::VehicleHit::defeated && boss.actor == sml::actor_kind(replacement) &&
            game.session.score == 5'000);
 }
 
@@ -79,7 +87,7 @@ void test_boss_child(sml::GameResources resources, std::uint8_t boss_actor,
     for (int tick = 0; tick < 4'000; ++tick) {
         sml::step_actors_after_contacts(game);
         for (const sml::Entity& entity : game.entities.entities) {
-            if (entity.actor == child_actor && entity.parent == parent)
+            if (entity.actor == sml::actor_kind(child_actor) && entity.parent == parent)
                 return;
         }
     }
@@ -93,21 +101,21 @@ void test_final_boss_chain(sml::GameResources resources) {
     game.entities.entities.push_back(actor_entity(game, 0x61));
     sml::Entity& boss = game.entities.entities.back();
 
-    const unsigned biokinton_hits = static_cast<unsigned>(boss.health & 0x3F) + 1U;
+    const unsigned biokinton_hits = static_cast<unsigned>(boss.health) + 1U;
     for (unsigned hit = 0; hit < biokinton_hits; ++hit)
         (void)sml::hit_actor_with_vehicle(game, boss);
-    expect(boss.actor == 0x62 && game.session.score == 5'000);
+    expect(boss.actor == sml::ActorKind::tatanga_positioning && game.session.score == 5'000);
 
-    for (int tick = 0; tick < 1'000 && boss.actor != 0x60; ++tick)
+    for (int tick = 0; tick < 1'000 && boss.actor != sml::ActorKind::tatanga; ++tick)
         sml::step_actors_after_contacts(game);
-    expect(boss.actor == 0x60);
+    expect(boss.actor == sml::ActorKind::tatanga);
 
-    const unsigned tatanga_hits = static_cast<unsigned>(boss.health & 0x3F) + 1U;
+    const unsigned tatanga_hits = static_cast<unsigned>(boss.health) + 1U;
     sml::VehicleHit result = sml::VehicleHit::immune;
     for (unsigned hit = 0; hit < tatanga_hits; ++hit)
         result = sml::hit_actor_with_vehicle(game, boss);
-    expect(result == sml::VehicleHit::final_boss_defeated && boss.actor == 0x4F &&
-           game.session.score == 10'000);
+    expect(result == sml::VehicleHit::final_boss_defeated &&
+           boss.actor == sml::ActorKind::defeated_boss && game.session.score == 10'000);
 }
 
 #endif
@@ -150,7 +158,7 @@ int main() {
     level.columns.resize(40);
     level.spawns.push_back({
         .id = {0, 0},
-        .actor = 0x08,
+        .actor = sml::ActorKind::king_totomesu,
         .position = {16, 114},
     });
     music_resources.levels.push_back(std::move(level));

@@ -11,6 +11,16 @@
 namespace sml {
 
 enum class PlayerForm : std::uint8_t { small, super, fire };
+enum class PlayerBody : std::uint8_t { small, large };
+enum class PlayerPose : std::uint8_t {
+    standing,
+    walk_one,
+    walk_two,
+    walk_three,
+    jumping,
+    skidding,
+    crouching,
+};
 enum class JumpPhase : std::uint8_t { none, rising, falling };
 enum class MovementMode : std::uint8_t { stopped = 0, walking = 2, running = 4 };
 enum class DirectionState : std::uint8_t { none, reversing, right, left };
@@ -20,6 +30,8 @@ struct Player {
     Vec2i position{34, 104};
     Vec2i velocity;
     PlayerForm form{PlayerForm::small};
+    PlayerBody body{PlayerBody::small};
+    PlayerPose pose{PlayerPose::standing};
     JumpPhase jump{JumpPhase::none};
     MovementMode movement{MovementMode::stopped};
     DirectionState direction{DirectionState::none};
@@ -34,7 +46,6 @@ struct Player {
     PowerTransition power_transition{PowerTransition::none};
     std::uint8_t momentum{};
     std::uint8_t movement_phase{};
-    std::uint8_t animation{};
     std::uint8_t animation_counter{1};
     std::uint8_t jump_curve{};
     std::uint8_t jump_restore{};

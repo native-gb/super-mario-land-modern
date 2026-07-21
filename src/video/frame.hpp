@@ -19,13 +19,18 @@ enum class TileBank : std::uint8_t {
 enum class DrawLayer : std::uint8_t { background, sprite, hud };
 
 struct DrawTile {
+    // Decoded asset selection and painter ordering.
     TileBank bank{TileBank::world_background};
     DrawLayer layer{DrawLayer::background};
     std::uint8_t tile{};
+
+    // Logical frame placement and sprite transform.
     float x{};
     float y{};
     bool flip_x{};
     bool flip_y{};
+
+    // Per-pixel priority facts consumed by both renderer backends.
     bool behind_background{};
     bool behind_terrain{};
     bool terrain_mask{};
@@ -42,12 +47,17 @@ struct FrameLayout {
 };
 
 struct RenderFrame {
+    // Host placement and decoded world graphics selection.
     FrameLayout layout;
     std::uint8_t world{};
+
+    // Whole-frame presentation effects.
     bool animated_background{};
     std::uint8_t disintegration_step{};
     std::size_t disintegration_boundary{};
     Recti disintegration_view;
+
+    // One backend-neutral stream shared by GPU and CPU output.
     std::vector<DrawTile> tiles;
 };
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "game/input.hpp"
+#include "game/world.hpp"
 
 #include <array>
 #include <cstdint>
@@ -11,10 +12,10 @@ struct GameState;
 
 struct Superball {
     bool active{};
-    std::uint8_t status{};
+    bool moving_right{};
+    bool moving_up{};
     std::uint8_t ttl{};
-    int world_x{};
-    int y{};
+    Vec2i position;
 };
 
 struct ProjectileState {

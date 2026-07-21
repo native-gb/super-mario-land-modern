@@ -84,7 +84,9 @@ def audit_current_tree():
         fail(f"publication tree contains cartridge, generated runtime, or media: {forbidden[0]}")
 
     for name in source_blob_names(files):
-        reject_markers((ROOT / name).read_bytes(), name)
+        path = ROOT / name
+        if path.is_file():
+            reject_markers(path.read_bytes(), name)
 
 
 def audit_history():

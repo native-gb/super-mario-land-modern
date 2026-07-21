@@ -15,6 +15,8 @@ constexpr std::uint8_t jump_mask = 1U << 4U;
 constexpr std::uint8_t run_mask = 1U << 5U;
 constexpr std::uint8_t select_mask = 1U << 6U;
 constexpr std::uint8_t start_mask = 1U << 7U;
+constexpr std::uint8_t demo_start_ticks = 80;
+constexpr std::uint8_t title_attract_ticks = 40;
 
 Buttons demo_buttons(std::uint8_t mask) {
     return {
@@ -45,7 +47,7 @@ void start_demo(GameState& game) {
     game.title.demo = {
         .active = true,
         .selection = static_cast<std::uint8_t>(selection),
-        .timer = 0x50,
+        .timer = demo_start_ticks,
         .timer_divider = 15,
         .input_index = 0,
         .input_timer = 0,
@@ -94,7 +96,7 @@ void prepare_title(GameState& game) {
     game.session.top_score = std::max(game.session.top_score, game.session.score);
     game.phase = GamePhase::title;
     game.paused = false;
-    game.title.attract_timer = 0x28;
+    game.title.attract_timer = title_attract_ticks;
     game.title.attract_divider = 16;
     game.title.setup_delay = 0;
     game.title.selected_level = game.session.level;

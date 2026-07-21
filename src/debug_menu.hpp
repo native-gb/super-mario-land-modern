@@ -15,6 +15,7 @@ enum class ReplayRequest { none, record, stop, play, clear };
 enum class DisplayRequest { none, window_960, window_1280, window_1920, toggle_fullscreen };
 
 struct DebugUi {
+    // Workspace visibility and deterministic simulation controls.
     ToolLayout layout{ToolLayout::deployed};
     bool arrange_requested{true};
     bool arranging{};
@@ -25,6 +26,8 @@ struct DebugUi {
     bool display_window{true};
     bool paused{};
     bool step{};
+
+    // Independently placeable inspector windows.
     bool state_window{};
     bool entities_window{};
     bool content_window{};
@@ -32,9 +35,13 @@ struct DebugUi {
     bool settings_window{true};
     bool replay_window{};
     bool setup_window{};
+
+    // In-world diagnostics and host-facing requests.
     DebugOverlays overlays;
     ReplayRequest replay_request{ReplayRequest::none};
     DisplayRequest display_request{DisplayRequest::none};
+
+    // Level/state setup is applied only at the next fixed-step boundary.
     StateSetup setup;
     int pipe_route{};
     bool pipe_route_requested{};

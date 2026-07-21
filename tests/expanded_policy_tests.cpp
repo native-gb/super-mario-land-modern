@@ -66,15 +66,15 @@ bool resident_from_level_start(const sml::ActorPolicy& policy) {
 std::vector<sml::ActorResource> actors() {
     std::vector<sml::ActorResource> result(0x63);
     for (std::size_t index = 0; index < result.size(); ++index) {
-        result[index].id = static_cast<std::uint8_t>(index);
-        result[index].preview_sprite = static_cast<std::uint8_t>(index);
+        result[index].kind = sml::actor_kind(static_cast<std::uint8_t>(index));
+        result[index].preview_frame = {static_cast<std::uint8_t>(index)};
     }
     return result;
 }
 
 void every_actor_has_the_reviewed_policy() {
     for (std::uint8_t id = 0; id < 0x63; ++id) {
-        const sml::ActorPolicy policy = sml::actor_policy(id);
+        const sml::ActorPolicy policy = sml::actor_policy(sml::actor_kind(id));
         assert(policy.lifetime == expected_lifetime(id));
         assert(policy.entrance == expected_entrance(id));
         assert(policy.territory == expected_territory(id));
@@ -94,14 +94,14 @@ void every_entrance_materializes_without_camera_activation() {
         sml::LevelResource level;
         level.spawns.push_back({
             .id = {.level = 3, .record = id},
-            .actor = id,
+            .actor = sml::actor_kind(id),
             .position = {1'000, 80},
         });
         sml::EntityWorld world;
         sml::seed_entities(world, level, definitions);
         sml::Entity& entity = world.entities.front();
-        const sml::ActorPolicy policy = sml::actor_policy(id);
-        assert(entity.sprite == id);
+        const sml::ActorPolicy policy = sml::actor_policy(sml::actor_kind(id));
+        assert(entity.frame.index == id);
 
         sml::update_entity_visibility(world, {0, 0, 2'000, 200},
                                       sml::WorldPolicy::expanded_persistent);
@@ -125,7 +125,7 @@ void every_entrance_materializes_without_camera_activation() {
                               policy.entrance == sml::EntrancePolicy::walk_from_territory_edge;
         assert(entity.lifecycle ==
                (animated ? sml::EntityLifecycle::entering : sml::EntityLifecycle::active));
-        assert(entity.sprite == id);
+        assert(entity.frame.index == id);
         assert(!events.items.empty());
         for (int step = 0; step < 128 && entity.lifecycle == sml::EntityLifecycle::entering;
              ++step) {
@@ -141,7 +141,8 @@ void every_entrance_materializes_without_camera_activation() {
 
 void expanded_reset_preserves_terminal_results() {
     sml::LevelResource level;
-    level.spawns.push_back({.id = {.level = 1, .record = 7}, .actor = 0x00, .position = {400, 80}});
+    level.spawns.push_back(
+        {.id = {.level = 1, .record = 7}, .actor = sml::ActorKind::chibibo, .position = {400, 80}});
     sml::EntityWorld world;
     sml::seed_entities(world, level);
     world.entities.front().lifecycle = sml::EntityLifecycle::defeated;
@@ -153,7 +154,8 @@ void expanded_reset_preserves_terminal_results() {
 
 void visibility_separates_materialization_from_sprite_clipping() {
     sml::LevelResource level;
-    level.spawns.push_back({.id = {.level = 1, .record = 8}, .actor = 0, .position = {40, 80}});
+    level.spawns.push_back(
+        {.id = {.level = 1, .record = 8}, .actor = sml::ActorKind::chibibo, .position = {40, 80}});
     sml::EntityWorld world;
     sml::seed_entities(world, level, actors());
     sml::update_entity_visibility(world, {0, 0, 100, 144}, sml::WorldPolicy::original_streaming);

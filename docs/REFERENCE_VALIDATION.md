@@ -63,3 +63,21 @@ Run the gates from the repository root:
 ./scripts/compare-reference-presentation.sh
 ./scripts/compare-reference-audio.py
 ```
+
+## 2026-07-21 finishing-pass result
+
+The cleanup executable is exactly equal to the public `47d3b08` baseline in all
+68 scenario traces and all 546 presentation captures. The current private
+siblings are newer than that baseline and the optional direct/controller
+comparators now report the same four pre-existing semantic deviations:
+`bonus-3up`, `breakable-block`, `world-1-2-completion-route`, and
+`world-1-2-lift-crossing-route`. The current presentation reference differs in
+24 captures covering the Fake Daisy, bonus, and pipe paths. Running the
+untouched `47d3b08` adapters against the same siblings reproduces those results,
+while cleanup-vs-`47d3b08` remains exact.
+
+The Expanded direct/virtual-controller matrix passes all 18 combinations, all
+19 audio programs match the cartridge driver samples, and the controller
+reference run adds no host-input-specific deviation. Until the sibling evidence
+and public baseline are deliberately reconciled in a separate behavior task,
+the finishing pass uses exact `47d3b08` equivalence as its non-regression gate.

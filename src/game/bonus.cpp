@@ -7,29 +7,38 @@
 namespace sml {
 namespace {
 
-constexpr std::array<int, 4> floor_y{{0x38, 0x50, 0x68, 0x80}};
-constexpr std::uint8_t flower_prize = 0xE5;
+constexpr std::array<int, 4> floor_y{{56, 80, 104, 128}};
+constexpr std::uint8_t award_hold_ticks = 64;
+constexpr std::uint8_t flower_animation_ticks = 24;
+constexpr int life_icon_start_y = 56;
+constexpr int player_start_x = 16;
+constexpr int ladder_x = 84;
+constexpr int prize_column_x = 128;
 
 void begin_award(GameState& game) {
     BonusState& bonus = game.bonus;
-    const std::uint8_t prize = bonus.prizes[bonus.player_floor];
+    const BonusPrize prize = bonus.prizes[bonus.player_floor];
+    bonus.selected_prize = prize;
     for (std::size_t floor = 0; floor < bonus.prizes.size(); ++floor) {
         if (floor != bonus.player_floor)
-            bonus.prizes[floor] = 0x2C;
+            bonus.prizes[floor] = BonusPrize::blank;
     }
-    if (prize == flower_prize) {
+    if (prize == BonusPrize::flower) {
         if (game.player.form == PlayerForm::fire &&
             game.rules.enhancements.duplicate_bonus_flower_reward) {
             // The cartridge's duplicate flower is an empty result. Enhanced
             // play converts it to the same single-life animation as a 1-UP.
-            bonus.prize_state = 2;
+            bonus.award_stage = BonusAwardStage::lives;
+            bonus.lives_remaining = 1;
         } else {
-            bonus.prize_state = game.player.form == PlayerForm::fire ? 1 : 0x10;
+            bonus.award_stage = game.player.form == PlayerForm::fire ? BonusAwardStage::hold
+                                                                     : BonusAwardStage::flower;
         }
     } else {
-        bonus.prize_state = static_cast<std::uint8_t>(prize + 1U);
+        bonus.award_stage = BonusAwardStage::lives;
+        bonus.lives_remaining = bonus_lives(prize);
     }
-    game.events.items.push_back({EventType::bonus_prize_awarded, {}, static_cast<int>(prize)});
+    game.events.items.push_back({.type = EventType::bonus_prize_awarded, .bonus_prize = prize});
 }
 
 void step_life_award(GameState& game) {
@@ -41,7 +50,7 @@ void step_life_award(GameState& game) {
     bonus.animation_timer = 4;
 
     if (bonus.life_animation_stage == 0) {
-        bonus.life_icon_y = 0x38;
+        bonus.life_icon_y = life_icon_start_y;
         bonus.life_icon_visible = true;
         bonus.life_animation_stage = 1;
         bonus.life_animation_step = 1;
@@ -68,32 +77,36 @@ void step_life_award(GameState& game) {
     ++bonus.life_icon_y;
     bonus.life_animation_stage = 0;
     bonus.life_animation_step = 0;
-    --bonus.prize_state;
+    if (bonus.lives_remaining != 0)
+        --bonus.lives_remaining;
+    if (bonus.lives_remaining == 0)
+        bonus.award_stage = BonusAwardStage::hold;
 }
 
 void step_award(GameState& game) {
     BonusState& bonus = game.bonus;
-    if (bonus.prize_state == 1) {
+    if (bonus.award_stage == BonusAwardStage::hold) {
         if (bonus.end_timer != 0)
             --bonus.end_timer;
         if (bonus.end_timer == 0)
             bonus.stage = BonusStage::exit;
         return;
     }
-    if (bonus.prize_state >= 0x10) {
+    if (bonus.award_stage == BonusAwardStage::flower) {
         if (bonus.animation_timer != 0)
             --bonus.animation_timer;
         if (bonus.animation_timer != 0)
             return;
         bonus.animation_timer = 3;
-        ++bonus.prize_state;
-        if (bonus.prize_state == 0x28) {
-            bonus.prize_state = 1;
+        ++bonus.flower_animation_step;
+        if (bonus.flower_animation_step == flower_animation_ticks) {
+            bonus.award_stage = BonusAwardStage::hold;
             game.player.form = PlayerForm::fire;
         }
         return;
     }
-    step_life_award(game);
+    if (bonus.award_stage == BonusAwardStage::lives)
+        step_life_award(game);
 }
 
 } // namespace
@@ -114,12 +127,15 @@ void begin_bonus(GameState& game) {
         .ladder_status = 0,
         .selected_ladder = 0,
         .frame_counter = 0,
-        .prize_state = 0,
-        .end_timer = 0x40,
-        .animation_timer = 0x40,
+        .selected_prize = BonusPrize::none,
+        .award_stage = BonusAwardStage::none,
+        .lives_remaining = 0,
+        .flower_animation_step = 0,
+        .end_timer = award_hold_ticks,
+        .animation_timer = award_hold_ticks,
         .life_animation_stage = 0,
         .life_animation_step = 0,
-        .life_icon_y = 0x38,
+        .life_icon_y = life_icon_start_y,
         .life_icon_visible = false,
     };
 }
@@ -148,7 +164,7 @@ void step_bonus(GameState& game, const StepInput& input) {
             bonus.start_floor = static_cast<std::uint8_t>((game.frame_cadence + 1U) & 3U);
         bonus.setup_override = false;
         bonus.player_floor = bonus.start_floor;
-        bonus.player_x = 0x10;
+        bonus.player_x = player_start_x;
         bonus.player_y = floor_y[bonus.player_floor];
         bonus.stage = BonusStage::waiting;
         return;
@@ -177,12 +193,12 @@ void step_bonus(GameState& game, const StepInput& input) {
     case BonusStage::ladder: bonus.stage = BonusStage::waiting; return;
     case BonusStage::walking:
         ++bonus.player_x;
-        if (bonus.player_x >= 0x80) {
-            bonus.player_x = 0x80;
+        if (bonus.player_x >= prize_column_x) {
+            bonus.player_x = prize_column_x;
             bonus.stage = BonusStage::award;
             return;
         }
-        if (bonus.player_x != 0x54)
+        if (bonus.player_x != ladder_x)
             return;
         if (bonus.player_floor == bonus.selected_ladder)
             bonus.stage = BonusStage::descending;
@@ -204,7 +220,7 @@ void step_bonus(GameState& game, const StepInput& input) {
         }
         return;
     case BonusStage::award:
-        if (bonus.prize_state == 0)
+        if (bonus.award_stage == BonusAwardStage::none)
             begin_award(game);
         else
             step_award(game);

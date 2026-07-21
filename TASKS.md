@@ -207,13 +207,23 @@ in order so one presentation correction cannot conceal another.
 - [ ] Normal and expert Expanded controller playthroughs at several zooms.
 - [x] Triage and close WPT-001 through WPT-033 from the 2026-07-20 Expanded
   widescreen/Wide-view campaign report.
-- [ ] Complete the dedicated post-functionality architecture, naming,
+- [x] Complete the dedicated post-functionality architecture, naming,
   readability, and comment-style pass in
-  `docs/POST_FUNCTIONALITY_FINISHING_PASS.md`. The public release is the
-  behavioral baseline, not evidence that this source-quality gate is complete.
+  `docs/POST_FUNCTIONALITY_FINISHING_PASS.md`, preserving the public release as
+  an exact behavioral baseline.
   - [x] Simplify the desktop entry point into explicit load/initialize,
     begin-frame, fixed-step, render, persistence, and cleanup paragraphs without
     introducing an aggregate application owner.
+  - [x] Replace the generic flow and actor buckets with concrete phase,
+    lifecycle, policy, interpreter, movement, contact, and spawning domains.
+  - [x] Decode actor commands, movement/collision traits, score/audio events,
+    player/power-up frames, and bonus prizes into semantic game values.
+  - [x] Split oversized content, presentation, debug, controls, audio, settings,
+    scenario, and host files only at concrete responsibility boundaries.
+  - [x] Validate 68/68 scenario traces and 546/546 presentation captures exactly
+    against `47d3b08`; document newer sibling-reference drift separately.
+  - [x] Pass strict Debug/Release/ASan, controller, audio, render, distribution,
+    working-tree clean snapshot, Emscripten, and browser smoke gates.
 - [x] Documentation and legal-boundary audit.
 
 ## Distribution and website release

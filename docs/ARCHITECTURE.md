@@ -6,9 +6,9 @@ This project follows the clean, direct shape of Tetris Modern while retaining
 Super Mario Land's larger world domains. It does not copy the reference port's
 single private simulation class or introduce an application aggregate.
 
-This document describes the shape to preserve and finish; it is not a claim
-that every current domain has completed its readability audit. The remaining
-work and acceptance criteria are recorded in
+This document describes the implemented shape and the boundary future work must
+preserve. The evidence and acceptance criteria for the finishing pass are
+recorded in
 [`POST_FUNCTIONALITY_FINISHING_PASS.md`](POST_FUNCTIONALITY_FINISHING_PASS.md).
 
 ```text
@@ -49,46 +49,87 @@ src/content/
   rom.*                 supported cartridge validation
   catalog.*             one immutable content root
   graphics.*            tiles, maps, metasprites, animations
-  levels.*              terrain, rooms, blocks, pipes, checkpoints
+  levels.*              top-level campaign extraction
+  level_metadata.*      rooms, blocks, pipes, goals, checkpoints
+  level_terrain.*       decoded terrain columns and mutations
   actors.*              definitions, scripts, hit tables, spawn records
-  audio.*               music and effect programs
-  provenance.*          exact source ranges and decoder identity
+  game_*_resources.*    semantic game-facing resource catalogs
+  presentation_*.*      ROM-authored layouts, bonus, and ending recipes
+  audio_*.*             music and effect programs
+  audit.*               exact source ranges and decoder identity
 
 src/game/
   state.*               transparent deterministic root and reset/start
+  session.*             score, lives, timer, and campaign progression
+  play.*                visible ordinary-play update order
   input.*               semantic actions and rising-edge commands
-  player.*              Mario movement, form, damage, collision
-  terrain.*             probes, blocks, hazards, mutable level cells
+  player*.*             Mario movement, form, damage, and collision
+  world.*               probes, blocks, hazards, mutable level cells
   entities.*            persistent identity, lifecycle, ordering
-  actors.*              shared actor script behavior
-  actor_*.cpp           cohesive family behavior where needed
-  activation.*          Original and Expanded activation policies
+  actor_kind.*          semantic actor catalog identities
+  actor_policy.*        decoded family behavior and world policy
+  actor_runtime.*       stable active-actor update traversal
+  actor_interpreter.*   decoded actor-command execution
+  actor_movement.*      shared movement and collision response
+  actor_contacts.*      player contact collection
+  actor_hits.*          projectile/actor hit resolution
+  actor_rewards.*       score and result publication
+  actor_spawning.*      child/dynamic actor creation
+  actor_lifecycle.*     retirement and persistent identity
+  actor_*.*             remaining cohesive actor responsibilities
+  entity_activation.*  Original and Expanded activation policies
   camera.*              original, expanded, free, and scripted follow
   encounter.*           boss, gate, vehicle, and ending stream/view policy
   projectiles.*         Superballs, vehicle shots, actor children
-  vehicle.*             Marine Pop and Sky Pop
-  flow.*                title, level transitions, death, game over
+  vehicle*.*            Marine Pop and Sky Pop movement/projectiles
+  title.*               title and cartridge demo
+  level_start.*         ready screen and level entry
+  death.*               player death and respawn
+  completion.*          goal, boss gate, and level result
+  game_over.*           continue and title return
+  pipe.*                pipe and auxiliary-room transition
   bonus.*               bonus room state and prizes
-  endings.*             boss gates, Fake Daisy, final ending, credits
+  ending*.*             Fake Daisy, final ending, and credits
+  items*.*              blocks, awards, and transient block effects
+  powerup*.*            dedicated mushroom/flower/star slot
   events.*              semantic facts for presentation and audio
   replay.*              deterministic input/policy identity
 
 src/video/
-  video.*               resources and top-level render dispatch
-  drawing.*             low-level indexed tile/sprite drawing
-  original.*            exact 160x144 compositions
-  world.*               expanded terrain/entity composition
+  frame.*               top-level semantic composition dispatch
+  frame_layout.*        Original and native layout geometry
+  raster.*              low-level indexed tile/sprite command emission
+  actors.*              actor and player composition
   hud.*                 original and responsive native layouts
-  interpolation.*       previous-step positions and render-only blending
-  effects.*             semantic presentation effects
+  bonus.*               bonus-game composition
+  ending.*              goal and ending composition
+  interpolation*.*      previous-step positions and render-only blending
+  presentation.*        host-side presentation resource ownership
+  output*.*             shared command stream, GPU atlas, and CPU fallback
 
 src/audio/
   driver.*              clean SML ROM-program interpreter
   director.*            semantic event routing and mode policy
+  director_music.*      music transition policy
   output.*              SDL stream ownership and final mix
+  output_mix.*          final voice mixing
 
 src/storage/
-  settings and campaign persistence
+  atomic_file.*         recoverable file replacement
+  campaign.*            monotonic campaign persistence
+  autosave.*            host-side settings/campaign autosave state
+
+src/tools/
+  scenario_*.*          explicit setup/observation adapters
+  presentation_*.*      deterministic render capture adapters
+
+src/*.cpp
+  controls*.*           semantic input, device discovery, and binding UI
+  debug_*.*             tester commands, panels, layouts, and overlays
+  frame.*               host clock, input buffer, and pacing
+  settings*.*           saved host/gameplay choices
+  window.*              SDL/Gubsy window and event boundary
+  main.cpp              explicit load/init/step/render/persist/cleanup
 ```
 
 Names may change when implementation evidence makes a better boundary obvious.
@@ -100,17 +141,15 @@ Keep the resulting structure flat and concrete.
 state is read directly by tests, rendering, audio direction, and developer UI.
 Do not add accessors merely to hide fields.
 
-State-changing operations should look like one of these:
+State-changing operations use direct domain values:
 
 ```cpp
-void start_level(GameState& game, const GameContent& content,
-                 LevelSelection selection);
+bool start_level(GameState& game, std::uint8_t level,
+                 bool expert_mode = false);
 
-void step_game(GameState& game, const GameContent& content,
-               const Rules& rules, GameInput input);
+void step_game(GameState& game, const StepInput& input);
 
-void tick_entities(GameState& game, const GameContent& content,
-                   const WorldPolicy& policy);
+void step_actors_after_contacts(GameState& game);
 ```
 
 Small methods remain acceptable when the verb unambiguously belongs to one
@@ -182,9 +221,9 @@ small policy boundary:
 - which territory or interest limits apply;
 - how screen-relative original commands acquire a world-space anchor.
 
-Actor mechanics should not repeatedly ask `if (expanded)` in the middle of
-movement scripts. Resolve policy inputs before the shared behavior paragraph
-or call a small policy-specific helper at the boundary.
+Actor mechanics do not repeatedly ask `if (expanded)` in the middle of movement
+scripts. `actor_policy` and `entity_activation` resolve policy differences
+before the shared runtime and interpreter paragraphs.
 
 ## Ordering
 
@@ -194,14 +233,17 @@ world tick should read approximately as:
 ```cpp
 // Consume player input and update Mario before resolving authored world
 // triggers that depend on his new position.
-tick_player(game, content, input);
-activate_entities(game, content, policy);
+advance_player_vertical(game.player, game.rules.enhancements);
+update_player_actions(game.player, input, game.rules.enhancements);
+activate_entities(game.entities, game.rules.world, game.session.expert_mode,
+                  game.player.position.x, camera_x, game.resources.actors,
+                  game.events);
 
 // Update persistent actors in stable identity/order, then resolve contacts and
 // publish the semantic events used by audio and presentation.
-tick_entities(game, content, policy);
-resolve_contacts(game, content, policy);
-finish_world_tick(game, content);
+step_actors_after_contacts(game);
+resolve_player_head(game.player, game.world, block_active, contacts);
+finish_playing_frame(game, input, frame);
 ```
 
 Exact SML ordering comes from reference evidence. Keep comments at this
@@ -212,6 +254,23 @@ paragraph level rather than narrating each assignment.
 SDL textures, audio streams, windows, and other host handles may use classes
 when private ownership prevents leaks or invalid handles. Domain state does not
 gain private fields merely because resource owners have them.
+
+## Encoded content boundary
+
+Cartridge identities and packing remain at the boundaries that own them:
+
+- `content/` validates offsets and decodes raw programs into immutable values;
+- `game/actor_kind.hpp` is the explicit actor catalog identity table;
+- `game/world.cpp` maps raw terrain tiles to semantic roles and mutations;
+- `video/` maps semantic poses, power-up frames, and bonus prizes back to the
+  ROM-derived presentation catalog;
+- scenario/capture adapters serialize semantic state in the compatibility
+  vocabulary required by the external comparison tools.
+
+Ordinary gameplay uses `ActorKind`, `TerrainRole`, `PlayerPose`, `PowerUpFrame`,
+`BonusPrize`, semantic score kinds, audio cue enums, and explicit actor-command
+fields. `GameEvent` carries those values directly instead of asking downstream
+domains to reinterpret raw bytes.
 
 ## Tests
 

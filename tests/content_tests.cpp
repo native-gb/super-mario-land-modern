@@ -1,3 +1,4 @@
+#include "actor_fixtures.hpp"
 #include "content/audit.hpp"
 #include "content/catalog.hpp"
 #include "content/game_resources.hpp"
@@ -121,9 +122,12 @@ bool same_entity_state(const sml::Entity& left, const sml::Entity& right) {
     return left.id == right.id && left.spawn == right.spawn && left.actor == right.actor &&
            left.lifecycle == right.lifecycle && left.position == right.position &&
            left.velocity == right.velocity && left.health == right.health &&
-           left.speed == right.speed && left.orientation == right.orientation &&
-           left.sprite == right.sprite && left.command == right.command &&
-           left.duration == right.duration && left.subcounter == right.subcounter &&
+           left.reward == right.reward && left.movement == right.movement &&
+           left.bounds == right.bounds && left.speed == right.speed &&
+           left.moving_right == right.moving_right && left.moving_down == right.moving_down &&
+           left.frame == right.frame && left.command == right.command &&
+           left.duration == right.duration && left.motion_phase == right.motion_phase &&
+           left.motion_interval == right.motion_interval &&
            left.jump_patrol_step == right.jump_patrol_step &&
            left.behavior_timer == right.behavior_timer &&
            left.entrance_ticks == right.entrance_ticks && left.parent == right.parent &&
@@ -143,8 +147,8 @@ bool same_expanded_gameplay(const sml::GameState& left, const sml::GameState& ri
         left.player.jump == right.player.jump &&
         left.player.power_transition == right.player.power_transition &&
         left.player.power_transition_ticks == right.player.power_transition_ticks &&
-        left.player.momentum == right.player.momentum &&
-        left.player.animation == right.player.animation;
+        left.player.momentum == right.player.momentum && left.player.body == right.player.body &&
+        left.player.pose == right.player.pose;
     return same_session && same_player &&
            left.entities.entities.size() == right.entities.entities.size() &&
            std::ranges::equal(left.entities.entities, right.entities.entities, same_entity_state);
@@ -348,15 +352,21 @@ void test_supported_rom() {
     }
     expect(overworld_coins != 0 && room_coins != 0,
            "the campaign-wide loose and auxiliary-room coin audit has coverage");
+    bool last_hits_match = true;
+    for (std::size_t hit = 0; hit < resources.actors.back().hit_responses.size(); ++hit) {
+        last_hits_match = last_hits_match && resources.actors.back().hit_responses[hit] ==
+                                                 actor_fixture::hit_response(
+                                                     catalog.actors.back().hit_replacements[hit]);
+    }
     expect(resources.actors.size() == catalog.actors.size() &&
                resources.actors.front().commands.size() == catalog.actors.front().commands.size() &&
-               resources.actors.back().hit_replacements == catalog.actors.back().hit_replacements,
+               last_hits_match,
            "the game contract carries all 99 actor definitions and semantic commands");
     for (const sml::ActorResource& actor : resources.actors) {
         const auto first_sprite = std::ranges::find_if(actor.commands, [](const auto& command) {
             return command.type == sml::ActorCommandType::sprite;
         });
-        expect(first_sprite == actor.commands.end() || actor.preview_sprite == first_sprite->value,
+        expect(first_sprite == actor.commands.end() || actor.preview_frame == first_sprite->frame,
                "each actor's dormant preview uses its first semantic sprite command");
     }
     std::size_t game_pipe_count = 0;
@@ -393,14 +403,17 @@ void test_supported_rom() {
            "reused World 2 room terrain retains level-local items and exits");
 
     const auto special_blocks = [](const sml::LevelResource& level) {
-        return std::ranges::count_if(
-            level.blocks, [](const sml::AuthoredBlock& block) { return block.content == 0x07; });
+        return std::ranges::count_if(level.blocks, [](const sml::AuthoredBlock& block) {
+            return block.content.kind == sml::BlockContentKind::actor &&
+                   block.content.actor == sml::ActorKind::platform_source;
+        });
     };
     expect(special_blocks(resources.levels[2]) == 2 && special_blocks(resources.levels[7]) == 1,
            "the runtime contract retains both 1-3 lifts and the 3-2 lift");
 
     const auto marine_family = [&resources](std::uint8_t actor) {
-        return std::ranges::count(resources.levels[5].spawns, actor, &sml::AuthoredSpawn::actor);
+        return std::ranges::count(resources.levels[5].spawns, sml::actor_kind(actor),
+                                  &sml::AuthoredSpawn::actor);
     };
     expect(resources.levels[5].spawns.size() == 39 && marine_family(0x2F) == 6 &&
                marine_family(0x10) == 5 && marine_family(0x1D) == 15 && marine_family(0x20) == 7 &&
@@ -414,7 +427,7 @@ void test_supported_rom() {
     sml::GameState aquatic;
     sml::start_game(aquatic, resources, aquatic_rules);
     expect(sml::start_level(aquatic, 5), "the Yurarin Boo behavior fixture starts World 2-3");
-    const auto boo = std::ranges::find(aquatic.entities.entities, static_cast<std::uint8_t>(0x24),
+    const auto boo = std::ranges::find(aquatic.entities.entities, sml::ActorKind::yurarin_boo,
                                        &sml::Entity::actor);
     expect(boo != aquatic.entities.entities.end(), "World 2-3 contains a Yurarin Boo source");
     if (boo != aquatic.entities.entities.end()) {
@@ -440,7 +453,7 @@ void test_supported_rom() {
             minimum_y = std::min(minimum_y, current.position.y);
             fired = fired ||
                     std::ranges::any_of(aquatic.entities.entities, [](const sml::Entity& entity) {
-                        return entity.parent && entity.actor == 0x23;
+                        return entity.parent && entity.actor == sml::ActorKind::fireball;
                     });
             returned_down = fired && current.position.y > minimum_y;
         }
@@ -454,8 +467,8 @@ void test_supported_rom() {
     sml::GameState dragon;
     sml::start_game(dragon, resources, dragon_rules);
     expect(sml::start_level(dragon, 5), "the Dragonzamasu behavior fixture starts World 2-3");
-    const auto dragon_source = std::ranges::find(
-        dragon.entities.entities, static_cast<std::uint8_t>(0x1A), &sml::Entity::actor);
+    const auto dragon_source = std::ranges::find(dragon.entities.entities,
+                                                 sml::ActorKind::dragonzamasu, &sml::Entity::actor);
     expect(dragon_source != dragon.entities.entities.end(),
            "World 2-3 contains the Dragonzamasu boss source");
     if (dragon_source != dragon.entities.entities.end()) {
@@ -484,7 +497,7 @@ void test_supported_rom() {
             const sml::Entity& current = dragon.entities.entities[source_index];
             minimum_y = std::min(minimum_y, current.position.y);
             for (const sml::Entity& child : dragon.entities.entities) {
-                if (child.parent != source_id || child.actor != 0x1F)
+                if (child.parent != source_id || child.actor != sml::ActorKind::unknown_1f)
                     continue;
                 fired_at_top = fired_at_top || child.authored_position.y < home_y - 8;
                 fired_at_bottom = fired_at_bottom || child.authored_position.y >= home_y - 8;
@@ -502,7 +515,7 @@ void test_supported_rom() {
         0x07, 0x0A, 0x0B, 0x13, 0x14, 0x36, 0x37, 0x38, 0x39, 0x3A, 0x3B, 0x47,
     };
     for (const std::uint8_t actor : platform_actors) {
-        expect((resources.actors[actor].dimensions & 0x80U) != 0 &&
+        expect(resources.actors[actor].bounds.supports_player &&
                    !resources.actors[actor].commands.empty(),
                "every lift and moving-platform state has standable geometry and a decoded script");
     }
@@ -513,17 +526,20 @@ void test_supported_rom() {
     sml::start_game(decoded_lift, resources, decoded_lift_rules);
     expect(sml::start_level(decoded_lift, 2), "the decoded 1-3 lift fixture starts");
     const auto lift_block =
-        std::ranges::find_if(resources.levels[2].blocks,
-                             [](const sml::AuthoredBlock& block) { return block.content == 0x07; });
+        std::ranges::find_if(resources.levels[2].blocks, [](const sml::AuthoredBlock& block) {
+            return block.content.kind == sml::BlockContentKind::actor &&
+                   block.content.actor == sml::ActorKind::platform_source;
+        });
     if (lift_block != resources.levels[2].blocks.end()) {
-        sml::spawn_block_actor(decoded_lift, 0x07,
+        sml::spawn_block_actor(decoded_lift, sml::ActorKind::platform_source,
                                {static_cast<int>(lift_block->column * sml::tile_size),
                                 static_cast<int>(lift_block->row * sml::tile_size) + 15});
-        for (int tick = 0; tick < 20 && decoded_lift.entities.entities.back().actor != 0x13;
+        for (int tick = 0;
+             tick < 20 && decoded_lift.entities.entities.back().actor != sml::ActorKind::lift;
              ++tick) {
             sml::step_actors_after_contacts(decoded_lift);
         }
-        expect(decoded_lift.entities.entities.back().actor == 0x13 &&
+        expect(decoded_lift.entities.entities.back().actor == sml::ActorKind::lift &&
                    decoded_lift.entities.entities.back().lifecycle == sml::EntityLifecycle::active,
                "the real decoded 1-3 special actor rises and becomes lift 13");
     }

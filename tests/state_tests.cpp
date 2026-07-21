@@ -1,3 +1,4 @@
+#include "actor_fixtures.hpp"
 #include "game/bonus.hpp"
 #include "game/player.hpp"
 #include "game/powerups.hpp"
@@ -27,7 +28,7 @@ sml::GameResources resources_with_spawns(std::size_t count) {
     for (std::size_t index = 0; index < count; ++index) {
         level.spawns.push_back({
             .id = {0, static_cast<std::uint16_t>(index)},
-            .actor = 0,
+            .actor = sml::ActorKind::chibibo,
             .progress = 12,
             .position = {192 + static_cast<int>(index) * 4, 96},
         });
@@ -46,7 +47,20 @@ std::size_t active_entities(const sml::GameState& game) {
 
 bool has_event(const sml::GameState& game, sml::EventType type, int value) {
     for (const sml::GameEvent& event : game.events.items) {
-        if (event.type == type && event.value == value)
+        if (event.type != type)
+            continue;
+        if (type == sml::EventType::power_up_collected ||
+            type == sml::EventType::block_content_released) {
+            if (sml::actor_id(event.actor) == value)
+                return true;
+            continue;
+        }
+        if (type == sml::EventType::actor_pulse_requested) {
+            if (event.pulse_cue.value == value)
+                return true;
+            continue;
+        }
+        if (event.value == value)
             return true;
     }
     return false;
@@ -66,7 +80,7 @@ sml::GameResources block_resources(std::uint8_t tile,
             .column = 5,
             .row = 12,
             .tile = tile,
-            .content = *content,
+            .content = actor_fixture::block_content(*content),
         });
     }
     return {.levels = {std::move(level)}, .actors = {}, .demos = {}};
@@ -75,7 +89,7 @@ sml::GameResources block_resources(std::uint8_t tile,
 sml::GameResources campaign_resources() {
     sml::GameResources resources;
     for (auto& rotation : resources.bonus_prize_rotations)
-        rotation.fill(1);
+        rotation.fill(sml::BonusPrize::one_life);
     for (std::uint8_t index = 0; index < 12; ++index) {
         sml::LevelResource level;
         level.index = index;
@@ -91,10 +105,10 @@ sml::GameResources actor_contact_resources(sml::Vec2i position, std::uint8_t dim
     sml::GameResources resources = block_resources(0x2C);
     resources.levels[0].spawns.push_back({
         .id = {0, 0},
-        .actor = 0,
+        .actor = sml::ActorKind::chibibo,
         .position = position,
     });
-    resources.actors.push_back({
+    resources.actors.push_back(actor_fixture::actor({
         .id = 0,
         .dimensions = dimensions,
         .health = 0,
@@ -104,7 +118,7 @@ sml::GameResources actor_contact_resources(sml::Vec2i position, std::uint8_t dim
                 {.type = sml::ActorCommandType::wait, .value = 1},
                 {.type = sml::ActorCommandType::end},
             },
-    });
+    }));
     return resources;
 }
 
@@ -343,7 +357,7 @@ int main() {
     sml::GameResources overshot_resources = resources_with_spawns(0);
     overshot_resources.levels[0].spawns.push_back({
         .id = {0, 0},
-        .actor = 0,
+        .actor = sml::ActorKind::chibibo,
         .progress = 13,
         .position = {211, 96},
     });
@@ -362,7 +376,7 @@ int main() {
     // during the same actor pass just like the nine-slot dispatcher.
     sml::GameResources actor_resources = resources_with_spawns(1);
     actor_resources.actors = {
-        {
+        actor_fixture::actor({
             .id = 0,
             .commands =
                 {
@@ -371,8 +385,8 @@ int main() {
                     {.type = sml::ActorCommandType::speed, .value = 0x01},
                     {.type = sml::ActorCommandType::end},
                 },
-        },
-        {
+        }),
+        actor_fixture::actor({
             .id = 1,
             .commands =
                 {
@@ -380,7 +394,7 @@ int main() {
                     {.type = sml::ActorCommandType::wait, .value = 1},
                     {.type = sml::ActorCommandType::end},
                 },
-        },
+        }),
     };
     sml::GameState actor_game;
     sml::start_game(actor_game, actor_resources);
@@ -390,7 +404,7 @@ int main() {
     sml::step_game(actor_game);
     expect(actor_game.entities.entities.size() == 2 &&
            actor_game.entities.entities[0].position.x == 193 &&
-           actor_game.entities.entities[1].sprite == 0x2A &&
+           actor_game.entities.entities[1].frame == sml::ActorFrameId{0x2A} &&
            actor_game.entities.entities[1].parent == actor_game.entities.entities[0].id &&
            actor_game.entities.original.slots[0] && actor_game.entities.original.slots[1]);
 
@@ -433,7 +447,8 @@ int main() {
     crouched_body.entities.original.next_spawn = 1;
     sml::step_game(crouched_body, {.held = {.down = true}, .pressed = {.down = true}});
     sml::step_game(crouched_body, {.held = {.down = true}, .pressed = {}});
-    expect(crouched_body.player.crouched && crouched_body.player.animation == 0x18);
+    expect(crouched_body.player.crouched &&
+           crouched_body.player.pose == sml::PlayerPose::crouching);
     crouched_body.entities.entities[0].lifecycle = sml::EntityLifecycle::active;
     crouched_body.entities.entities[0].position = {40, 109};
     sml::step_game(crouched_body, {.held = {.down = true}, .pressed = {}});
@@ -452,20 +467,20 @@ int main() {
 
     sml::GameResources transformed_star_resources =
         actor_contact_resources({40, 112}, 0x11, {0, 0, 0xFF, 0, 1});
-    transformed_star_resources.actors[0].health = 0x40;
-    transformed_star_resources.actors.push_back({
+    transformed_star_resources.actors[0].reward = sml::ScoreKind::points_400;
+    transformed_star_resources.actors.push_back(actor_fixture::actor({
         .id = 1,
         .commands = {{.type = sml::ActorCommandType::wait, .value = 1}},
-    });
+    }));
     sml::GameState transformed_star;
     sml::start_game(transformed_star, std::move(transformed_star_resources), star_rules);
     expect(sml::start_level(transformed_star, 0));
     transformed_star.player.invulnerability = 8;
     sml::step_game(transformed_star);
-    expect(transformed_star.entities.entities[0].actor == 1 &&
+    expect(transformed_star.entities.entities[0].actor == sml::actor_kind(1) &&
            transformed_star.entities.entities[0].lifecycle == sml::EntityLifecycle::active &&
            transformed_star.session.score == 400 &&
-           transformed_star.combat.score_floaties[0].control == 0x04);
+           transformed_star.combat.score_floaties[0].score == sml::ScoreKind::points_400);
 
     sml::GameState original_star_contact;
     sml::start_game(original_star_contact,
@@ -496,10 +511,11 @@ int main() {
     expect(sml::start_level(protected_contact, 0));
     protected_contact.power_up = {
         .active = true,
-        .content = 0x28,
-        .actor = 0x29,
-        .world_x = 48,
-        .y = 134,
+        .source = sml::ActorKind::mushroom_emerging,
+        .kind = sml::ActorKind::mushroom,
+        .speed = {},
+        .movement = {},
+        .position = {48, 134},
     };
     sml::step_game(protected_contact);
     expect(protected_contact.phase == sml::GamePhase::playing &&
@@ -528,17 +544,17 @@ int main() {
     sml::GameResources drop_resources = actor_contact_resources({40, 137}, 0x91, {1, 0, 0, 0, 0});
     for (sml::AuthoredColumn& column : drop_resources.levels[0].columns)
         column.tiles[14] = 0x2C;
-    drop_resources.actors.push_back({
+    drop_resources.actors.push_back(actor_fixture::actor({
         .id = 1,
         .dimensions = 0x91,
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0x0F}},
-    });
+    }));
     sml::GameState drop_block;
     sml::start_game(drop_block, std::move(drop_resources));
     expect(sml::start_level(drop_block, 0));
     for (int tick = 0; tick < 3; ++tick)
         sml::step_game(drop_block);
-    expect(drop_block.entities.entities[0].actor == 1 &&
+    expect(drop_block.entities.entities[0].actor == sml::actor_kind(1) &&
            drop_block.entities.entities[0].carrying_player && drop_block.player.grounded);
 
     // A moving platform consumes the prior support byte, carries Mario, then
@@ -550,9 +566,9 @@ int main() {
     for (sml::AuthoredColumn& column : moving_platform_resources.levels[0].columns)
         column.tiles[13] = 0x2C;
     moving_platform_resources.actors[0].commands = {
-        {.type = sml::ActorCommandType::orientation, .value = 0x11},
-        {.type = sml::ActorCommandType::speed, .value = 0x01},
-        {.type = sml::ActorCommandType::wait, .value = 0xFF},
+        actor_fixture::command({.type = sml::ActorCommandType::orientation, .value = 0x11}),
+        actor_fixture::command({.type = sml::ActorCommandType::speed, .value = 0x01}),
+        actor_fixture::command({.type = sml::ActorCommandType::wait, .value = 0xFF}),
     };
     sml::GameState moving_platform;
     sml::start_game(moving_platform, std::move(moving_platform_resources));
@@ -583,9 +599,9 @@ int main() {
             actor_contact_resources({200, 129}, 0xA1, {0, 0, 0, 0, 0});
         carried_resources.levels[0].columns.resize(200);
         carried_resources.actors[0].commands = {
-            {.type = sml::ActorCommandType::orientation, .value = 0x11},
-            {.type = sml::ActorCommandType::speed, .value = 0x01},
-            {.type = sml::ActorCommandType::wait, .value = 0xFF},
+            actor_fixture::command({.type = sml::ActorCommandType::orientation, .value = 0x11}),
+            actor_fixture::command({.type = sml::ActorCommandType::speed, .value = 0x01}),
+            actor_fixture::command({.type = sml::ActorCommandType::wait, .value = 0xFF}),
         };
         sml::GameRules carried_rules;
         carried_rules.world = sml::WorldPolicy::expanded_persistent;
@@ -600,8 +616,8 @@ int main() {
         sml::Entity& support = carried.entities.entities[0];
         support.lifecycle = sml::EntityLifecycle::active;
         support.position = {200, 129};
-        support.speed = 1;
-        support.orientation = 1;
+        actor_fixture::set_speed(support, 1);
+        actor_fixture::set_heading(support, 1);
         support.command = 2;
         support.duration = 0xFF;
         support.carrying_player = true;
@@ -629,10 +645,11 @@ int main() {
     sml::hit_actors_above_block(block_enemy);
     expect(block_enemy.entities.entities[0].lifecycle == sml::EntityLifecycle::defeated &&
            block_enemy.session.score == block_enemy_score &&
-           block_enemy.combat.pending_score == 100 && !block_enemy.entities.original.slots[0]);
+           block_enemy.combat.pending_score == sml::ScoreKind::points_100 &&
+           !block_enemy.entities.original.slots[0]);
     sml::apply_pending_actor_award(block_enemy);
     expect(block_enemy.session.score == block_enemy_score + 100 &&
-           block_enemy.combat.pending_score == 0);
+           block_enemy.combat.pending_score == sml::ScoreKind::none);
 
     // Expanded activation depends on world progress, never camera extent or zoom.
     sml::GameState narrow;
@@ -816,23 +833,28 @@ int main() {
     // simulate from level start, while falling entrances remain hidden until
     // a camera-independent player-progress trigger begins their motion.
     for (unsigned actor = 0; actor < 0x63; ++actor)
-        expect(sml::actor_policy(static_cast<std::uint8_t>(actor)).activation_before > 0);
+        expect(
+            sml::actor_policy(sml::actor_kind(static_cast<std::uint8_t>(actor))).activation_before >
+            0);
     sml::GameResources policy_resources;
     sml::LevelResource policy_level;
     policy_level.index = 0;
     policy_level.world = 1;
     policy_level.columns.resize(200);
     policy_level.spawns = {
-        {.id = {0, 0}, .actor = 0x00, .progress = 40, .position = {500, 104}},
-        {.id = {0, 1}, .actor = 0x0C, .progress = 50, .position = {700, 104}},
+        {.id = {0, 0}, .actor = sml::ActorKind::chibibo, .progress = 40, .position = {500, 104}},
+        {.id = {0, 1},
+         .actor = sml::ActorKind::falling_slab,
+         .progress = 50,
+         .position = {700, 104}},
     };
     policy_resources.levels.push_back(policy_level);
     policy_resources.actors.resize(0x0D);
     for (std::size_t actor = 0; actor < policy_resources.actors.size(); ++actor) {
-        policy_resources.actors[actor].id = static_cast<std::uint8_t>(actor);
+        policy_resources.actors[actor].kind = sml::actor_kind(static_cast<std::uint8_t>(actor));
         policy_resources.actors[actor].commands = {
-            {.type = sml::ActorCommandType::wait, .value = 1},
-            {.type = sml::ActorCommandType::end},
+            actor_fixture::command({.type = sml::ActorCommandType::wait, .value = 1}),
+            actor_fixture::command({.type = sml::ActorCommandType::end}),
         };
     }
     sml::GameState policies;
@@ -850,13 +872,13 @@ int main() {
            policies.entities.entities[1].lifecycle == sml::EntityLifecycle::entering &&
            policies.entities.entities[1].position.y == -14);
     policies.entities.entities[0].position.x = policies.entities.entities[0].territory.right;
-    policies.entities.entities[0].speed = 1;
-    policies.entities.entities[0].orientation = 1;
+    actor_fixture::set_speed(policies.entities.entities[0], 1);
+    actor_fixture::set_heading(policies.entities.entities[0], 1);
     policies.entities.entities[0].duration = 1;
     sml::step_actors(policies);
     expect(policies.entities.entities[0].position.x ==
                policies.entities.entities[0].territory.right &&
-           (policies.entities.entities[0].orientation & 1U) == 0);
+           !policies.entities.entities[0].moving_right);
 
     // Render-frame sampling retains rising edges until one fixed step consumes them.
     sml::ButtonBuffer input;
@@ -1101,25 +1123,25 @@ int main() {
     sml::Player walking;
     for (int tick = 0; tick < 4; ++tick)
         sml::step_player(walking, floor, {.held = {.right = true}, .pressed = {}}, {});
-    expect(walking.animation == 1 && walking.animation_counter == 5);
+    expect(walking.pose == sml::PlayerPose::walk_one && walking.animation_counter == 5);
     for (int tick = 0; tick < 4; ++tick)
         sml::step_player(walking, floor, {.held = {.right = true}, .pressed = {}}, {});
-    expect(walking.animation == 2 && walking.animation_counter == 9);
+    expect(walking.pose == sml::PlayerPose::walk_two && walking.animation_counter == 9);
 
     sml::Player jumping;
     sml::step_player(jumping, floor, {.held = {.jump = true}, .pressed = {.jump = true}}, {});
-    expect(jumping.animation == 4);
+    expect(jumping.pose == sml::PlayerPose::jumping);
 
     sml::Player crouching;
     crouching.form = sml::PlayerForm::super;
     sml::step_player(crouching, floor, {.held = {.down = true}, .pressed = {}}, {});
-    expect(crouching.crouched && crouching.animation == 0x18);
+    expect(crouching.crouched && crouching.pose == sml::PlayerPose::crouching);
 
     sml::Player skidding;
     skidding.direction = sml::DirectionState::right;
     sml::step_player(skidding, floor, {.held = {.left = true}, .pressed = {}}, {});
-    expect(skidding.direction == sml::DirectionState::reversing && skidding.animation == 5 &&
-           skidding.animation_counter == 1);
+    expect(skidding.direction == sml::DirectionState::reversing &&
+           skidding.pose == sml::PlayerPose::skidding && skidding.animation_counter == 1);
 
     // Original horizontal motion retains the cartridge's alternating startup,
     // coast, run, brake, and six-tick grounded skid states exactly.
@@ -1228,7 +1250,7 @@ int main() {
     sml::step_game(question, {.held = {.jump = true}, .pressed = {.jump = true}});
     expect(question.block_bounce.active && sml::tile_at(question.world, 5, 12) == 0x81 &&
            question.combat.score_floaties[0].active &&
-           question.combat.score_floaties[0].control == 0xC0 &&
+           question.combat.score_floaties[0].score == sml::ScoreKind::coin &&
            question.combat.score_floaties[0].movement_phase == 0);
     sml::step_game(question, {.held = {.jump = true}, .pressed = {}});
     expect(sml::tile_at(question.world, 5, 12) == 0x2C &&
@@ -1245,7 +1267,7 @@ int main() {
     expect(sml::start_level(multi_coin, 0));
     sml::step_game(multi_coin, {.held = {.jump = true}, .pressed = {.jump = true}});
     expect(multi_coin.combat.score_floaties[0].active &&
-           multi_coin.combat.score_floaties[0].control == 0xC0 &&
+           multi_coin.combat.score_floaties[0].score == sml::ScoreKind::coin &&
            multi_coin.combat.score_floaties[0].movement_phase == 0 &&
            multi_coin.multi_coin_timer == 0xFE);
     for (std::uint8_t phase = 1; phase < 4; ++phase) {
@@ -1263,7 +1285,7 @@ int main() {
     expect(brick.session.score == 50 && sml::tile_at(brick.world, 5, 12) == 0x80 &&
            has_event(brick, sml::EventType::block_broken, 0) &&
            brick.item_effects.block_fragments[0].active &&
-           brick.item_effects.block_fragments[0].curve == 7 &&
+           brick.item_effects.block_fragments[0].trajectory_step == 7 &&
            !brick.item_effects.block_fragments[0].moving_left &&
            brick.item_effects.block_fragments[1].moving_left);
     const int fragment_x = brick.item_effects.block_fragments[0].position.x;
@@ -1289,7 +1311,7 @@ int main() {
     // from the block and transforms into the standable lift actor 13.
     sml::GameResources lift_resources = block_resources(0x5F, 0x07);
     lift_resources.actors.resize(0x14);
-    lift_resources.actors[0x07] = {
+    lift_resources.actors[0x07] = actor_fixture::actor({
         .id = 0x07,
         .dimensions = 0x91,
         .commands =
@@ -1301,8 +1323,8 @@ int main() {
                 {.type = sml::ActorCommandType::wait, .value = 2},
                 {.type = sml::ActorCommandType::transform, .value = 0x13},
             },
-    };
-    lift_resources.actors[0x13] = {
+    });
+    lift_resources.actors[0x13] = actor_fixture::actor({
         .id = 0x13,
         .dimensions = 0x91,
         .commands =
@@ -1311,21 +1333,22 @@ int main() {
                 {.type = sml::ActorCommandType::wait, .value = 0x0F},
                 {.type = sml::ActorCommandType::end},
             },
-    };
+    });
     sml::GameState lift;
     sml::start_game(lift, lift_resources);
     expect(sml::start_level(lift, 0));
     lift.power_up.active = true;
     sml::step_game(lift, {.held = {.jump = true}, .pressed = {.jump = true}});
     expect(!lift.power_up.active && lift.entities.entities.size() == 1 &&
-           lift.entities.entities[0].actor == 0x07 &&
+           lift.entities.entities[0].actor == sml::ActorKind::platform_source &&
            lift.entities.entities[0].position == sml::Vec2i{40, 111} &&
            has_event(lift, sml::EventType::actor_pulse_requested, 0x0B));
-    for (int tick = 0; tick < 20 && lift.entities.entities[0].actor != 0x13; ++tick)
+    for (int tick = 0; tick < 20 && lift.entities.entities[0].actor != sml::ActorKind::lift; ++tick)
         sml::step_game(lift);
     expect(lift.entities.entities[0].lifecycle == sml::EntityLifecycle::active &&
-           lift.entities.entities[0].actor == 0x13 && lift.entities.entities[0].position.y == 107);
-    lift.world.blocks[0].authored.content = 0x28;
+           lift.entities.entities[0].actor == sml::ActorKind::lift &&
+           lift.entities.entities[0].position.y == 107);
+    lift.world.blocks[0].authored.content = actor_fixture::block_content(0x28);
     sml::spawn_power_up(lift, lift.world.blocks[0]);
     expect(lift.power_up.active &&
            lift.entities.entities[0].lifecycle == sml::EntityLifecycle::completed);
@@ -1334,8 +1357,8 @@ int main() {
     sml::GameState enhanced_lifts;
     sml::start_game(enhanced_lifts, lift_resources, enhanced_lift_rules);
     expect(sml::start_level(enhanced_lifts, 0));
-    sml::spawn_block_actor(enhanced_lifts, 0x07, {40, 111});
-    enhanced_lifts.world.blocks[0].authored.content = 0x28;
+    sml::spawn_block_actor(enhanced_lifts, sml::ActorKind::platform_source, {40, 111});
+    enhanced_lifts.world.blocks[0].authored.content = actor_fixture::block_content(0x28);
     sml::spawn_power_up(enhanced_lifts, enhanced_lifts.world.blocks[0]);
     expect(enhanced_lifts.power_up.active && enhanced_lifts.entities.entities.size() == 1 &&
            enhanced_lifts.entities.entities[0].lifecycle == sml::EntityLifecycle::active);
@@ -1345,13 +1368,13 @@ int main() {
     sml::GameState expanded_lifts;
     sml::start_game(expanded_lifts, std::move(lift_resources), expanded_lift_rules);
     expect(sml::start_level(expanded_lifts, 0));
-    sml::spawn_block_actor(expanded_lifts, 0x07, {40, 111});
-    sml::spawn_block_actor(expanded_lifts, 0x07, {120, 95});
+    sml::spawn_block_actor(expanded_lifts, sml::ActorKind::platform_source, {40, 111});
+    sml::spawn_block_actor(expanded_lifts, sml::ActorKind::platform_source, {120, 95});
     expect(expanded_lifts.entities.entities.size() == 2 &&
            expanded_lifts.entities.entities[0].id != expanded_lifts.entities.entities[1].id &&
            expanded_lifts.entities.entities[0].lifecycle == sml::EntityLifecycle::active &&
            expanded_lifts.entities.entities[1].lifecycle == sml::EntityLifecycle::active);
-    expanded_lifts.world.blocks[0].authored.content = 0x28;
+    expanded_lifts.world.blocks[0].authored.content = actor_fixture::block_content(0x28);
     sml::spawn_power_up(expanded_lifts, expanded_lifts.world.blocks[0]);
     expect(expanded_lifts.power_up.active &&
            expanded_lifts.entities.entities[0].lifecycle == sml::EntityLifecycle::active &&
@@ -1362,15 +1385,17 @@ int main() {
     sml::Entity& stale_block_record = expanded_lifts.entities.entities[0];
     const sml::EntityId stale_block_id = stale_block_record.id;
     stale_block_record.lifecycle = sml::EntityLifecycle::completed;
-    stale_block_record.speed = 0x42;
-    stale_block_record.orientation = 3;
-    stale_block_record.sprite = 0x2C;
-    sml::spawn_block_actor(expanded_lifts, 0x07, {160, 111});
+    actor_fixture::set_speed(stale_block_record, 0x42);
+    actor_fixture::set_heading(stale_block_record, 3);
+    stale_block_record.frame = {0x2C};
+    sml::spawn_block_actor(expanded_lifts, sml::ActorKind::platform_source, {160, 111});
     const sml::Entity& fresh_block_actor = expanded_lifts.entities.entities[0];
-    expect(fresh_block_actor.id != stale_block_id && fresh_block_actor.actor == 0x07 &&
-           fresh_block_actor.position == sml::Vec2i{160, 111} && fresh_block_actor.speed == 0 &&
-           fresh_block_actor.orientation == 0 && fresh_block_actor.sprite == 0 &&
-           !fresh_block_actor.defeat_sequence);
+    expect(fresh_block_actor.id != stale_block_id &&
+           fresh_block_actor.actor == sml::ActorKind::platform_source &&
+           fresh_block_actor.position == sml::Vec2i{160, 111} &&
+           fresh_block_actor.speed == sml::Vec2i{} &&
+           actor_fixture::heading(fresh_block_actor) == 0 &&
+           fresh_block_actor.frame == sml::ActorFrameId{} && !fresh_block_actor.defeat_sequence);
 
     // Floating terrain coins disappear on contact but award on the next
     // step, sharing the same one-pending-award ownership as multi-coin blocks.
@@ -1391,27 +1416,29 @@ int main() {
     sml::start_game(power_ups, block_resources(0x81, 0x28));
     expect(sml::start_level(power_ups, 0));
     sml::spawn_power_up(power_ups, power_ups.world.blocks[0]);
-    expect(power_ups.power_up.active && power_ups.power_up.actor == 0x28);
-    for (int tick = 0; tick < 160 && power_ups.power_up.actor != 0x29; ++tick)
+    expect(power_ups.power_up.active &&
+           power_ups.power_up.kind == sml::ActorKind::mushroom_emerging);
+    for (int tick = 0; tick < 160 && power_ups.power_up.kind != sml::ActorKind::mushroom; ++tick)
         sml::step_game(power_ups);
-    expect(power_ups.power_up.active && power_ups.power_up.actor == 0x29);
+    expect(power_ups.power_up.active && power_ups.power_up.kind == sml::ActorKind::mushroom);
 
     power_ups.player.form = sml::PlayerForm::super;
     sml::spawn_power_up(power_ups, power_ups.world.blocks[0]);
-    expect(power_ups.power_up.actor == 0x2D);
-    for (int tick = 0; tick < 24 && power_ups.power_up.actor != 0x2E; ++tick)
+    expect(power_ups.power_up.kind == sml::ActorKind::flower_growing);
+    for (int tick = 0; tick < 24 && power_ups.power_up.kind != sml::ActorKind::flower; ++tick)
         sml::step_game(power_ups);
-    expect(power_ups.power_up.active && power_ups.power_up.actor == 0x2E);
+    expect(power_ups.power_up.active && power_ups.power_up.kind == sml::ActorKind::flower);
 
     // Heart collection queues its life for the next dispatcher step; stars
     // score immediately and start the four-step-gated invincibility counter.
     const std::uint8_t lives_before_heart = power_ups.session.lives;
     power_ups.power_up = {
         .active = true,
-        .content = 0x2A,
-        .actor = 0x2B,
-        .world_x = power_ups.player.position.x + 14,
-        .y = power_ups.player.position.y + 22,
+        .source = sml::ActorKind::heart_emerging,
+        .kind = sml::ActorKind::heart,
+        .speed = {},
+        .movement = {},
+        .position = {power_ups.player.position.x + 14, power_ups.player.position.y + 22},
     };
     sml::step_game(power_ups);
     expect(!power_ups.power_up.active && power_ups.pending_life_award == 1 &&
@@ -1422,10 +1449,11 @@ int main() {
     const std::uint32_t score_before_star = power_ups.session.score;
     power_ups.power_up = {
         .active = true,
-        .content = 0x2C,
-        .actor = 0x34,
-        .world_x = power_ups.player.position.x + 14,
-        .y = power_ups.player.position.y + 22,
+        .source = sml::ActorKind::star_emerging,
+        .kind = sml::ActorKind::star,
+        .speed = {},
+        .movement = {},
+        .position = {power_ups.player.position.x + 14, power_ups.player.position.y + 22},
     };
     sml::step_game(power_ups);
     expect(!power_ups.power_up.active && power_ups.player.invulnerability != 0 &&
@@ -1439,10 +1467,11 @@ int main() {
     expect(sml::start_level(star_duration, 0));
     star_duration.power_up = {
         .active = true,
-        .content = 0x2C,
-        .actor = 0x34,
-        .world_x = star_duration.player.position.x + 14,
-        .y = star_duration.player.position.y + 22,
+        .source = sml::ActorKind::star_emerging,
+        .kind = sml::ActorKind::star,
+        .speed = {},
+        .movement = {},
+        .position = {star_duration.player.position.x + 14, star_duration.player.position.y + 22},
     };
     sml::step_game(star_duration);
     expect(star_duration.player.invulnerability == 0xF7 &&
@@ -1460,7 +1489,11 @@ int main() {
     sml::GameState original_item;
     sml::start_game(original_item, resources_with_spawns(0));
     expect(sml::start_level(original_item, 0));
-    original_item.power_up = {.active = true, .actor = 0x2E, .world_x = 500, .y = 80};
+    original_item.power_up = {.active = true,
+                              .kind = sml::ActorKind::flower,
+                              .speed = {},
+                              .movement = {},
+                              .position = {500, 80}};
     sml::step_game(original_item);
     expect(!original_item.power_up.active);
     sml::GameRules persistent_rules;
@@ -1468,7 +1501,11 @@ int main() {
     sml::GameState persistent_item;
     sml::start_game(persistent_item, resources_with_spawns(0), persistent_rules);
     expect(sml::start_level(persistent_item, 0));
-    persistent_item.power_up = {.active = true, .actor = 0x2E, .world_x = 500, .y = 80};
+    persistent_item.power_up = {.active = true,
+                                .kind = sml::ActorKind::flower,
+                                .speed = {},
+                                .movement = {},
+                                .position = {500, 80}};
     sml::step_game(persistent_item);
     expect(persistent_item.power_up.active);
 
@@ -1483,7 +1520,7 @@ int main() {
     expect(!superball.projectiles.superballs[0].active);
     sml::step_game(superball, {.held = {.powerball = true}, .pressed = {.powerball = true}});
     expect(superball.projectiles.superballs[0].active &&
-           superball.projectiles.superballs[0].world_x == 54 &&
+           superball.projectiles.superballs[0].position.x == 54 &&
            !superball.projectiles.superballs[1].active);
     sml::step_game(superball, {.held = {.powerball = true}, .pressed = {.powerball = true}});
     expect(!superball.projectiles.superballs[1].active);
@@ -1504,16 +1541,16 @@ int main() {
     sml::start_game(ball_hit, actor_contact_resources({40, 100}, 0x11, {0, 0, 0, 0xFF, 0}));
     expect(sml::start_level(ball_hit, 0));
     ball_hit.entities.entities[0].lifecycle = sml::EntityLifecycle::active;
-    ball_hit.entities.entities[0].dimensions = 0x11;
+    ball_hit.entities.entities[0].bounds = actor_fixture::bounds(0x11);
     ball_hit.entities.entities[0].health = 0;
     ball_hit.entities.entities[0].original_slot = 0;
     ball_hit.entities.original.slots[0] = 0;
     ball_hit.projectiles.superballs[0] = {
         .active = true,
-        .status = 0x09,
+        .moving_right = true,
+        .moving_up = false,
         .ttl = 0xFF,
-        .world_x = 46,
-        .y = 114,
+        .position = {46, 114},
     };
     sml::step_superballs(ball_hit, {});
     expect(!ball_hit.projectiles.superballs[0].active &&
@@ -1527,17 +1564,19 @@ int main() {
     expect(sml::start_level(original_reflection, 0));
     original_reflection.world.columns[5].tiles[10] = 0x60;
     original_reflection.projectiles.superballs[0] = {
-        .active = true, .status = 0x09, .ttl = 10, .world_x = 46, .y = 112};
+        .active = true, .moving_right = true, .ttl = 10, .position = {46, 112}};
     sml::step_superballs(original_reflection, {});
-    expect(original_reflection.projectiles.superballs[0].status == 0x06);
+    expect(!original_reflection.projectiles.superballs[0].moving_right &&
+           original_reflection.projectiles.superballs[0].moving_up);
     sml::GameState fixed_reflection;
     sml::start_game(fixed_reflection, block_resources(0x2C), two_ball_rules);
     expect(sml::start_level(fixed_reflection, 0));
     fixed_reflection.world.columns[5].tiles[10] = 0x60;
     fixed_reflection.projectiles.superballs[0] = {
-        .active = true, .status = 0x09, .ttl = 10, .world_x = 46, .y = 112};
+        .active = true, .moving_right = true, .ttl = 10, .position = {46, 112}};
     sml::step_superballs(fixed_reflection, {});
-    expect(fixed_reflection.projectiles.superballs[0].status == 0x05);
+    expect(fixed_reflection.projectiles.superballs[0].moving_right &&
+           fixed_reflection.projectiles.superballs[0].moving_up);
 
     // Adjacent solid tiles in the same row are also one continuous ceiling.
     // The fixed path reverses Y while preserving horizontal travel.
@@ -1547,9 +1586,10 @@ int main() {
     adjacent_ceiling.world.columns[4].tiles[10] = 0x60;
     adjacent_ceiling.world.columns[5].tiles[10] = 0x60;
     adjacent_ceiling.projectiles.superballs[0] = {
-        .active = true, .status = 0x05, .ttl = 10, .world_x = 45, .y = 115};
+        .active = true, .moving_right = true, .moving_up = true, .ttl = 10, .position = {45, 115}};
     sml::step_superballs(adjacent_ceiling, {});
-    expect(adjacent_ceiling.projectiles.superballs[0].status == 0x09);
+    expect(adjacent_ceiling.projectiles.superballs[0].moving_right &&
+           !adjacent_ceiling.projectiles.superballs[0].moving_up);
 
     // Two probes in one column describe one continuous wall. Only X reverses.
     sml::GameState adjacent_wall;
@@ -1558,9 +1598,10 @@ int main() {
     adjacent_wall.world.columns[5].tiles[9] = 0x60;
     adjacent_wall.world.columns[5].tiles[10] = 0x60;
     adjacent_wall.projectiles.superballs[0] = {
-        .active = true, .status = 0x09, .ttl = 10, .world_x = 46, .y = 111};
+        .active = true, .moving_right = true, .ttl = 10, .position = {46, 111}};
     sml::step_superballs(adjacent_wall, {});
-    expect(adjacent_wall.projectiles.superballs[0].status == 0x0A);
+    expect(!adjacent_wall.projectiles.superballs[0].moving_right &&
+           !adjacent_wall.projectiles.superballs[0].moving_up);
 
     // Contacts separated across both tile axes are two distinct sides reached
     // in the same sequential X/Y step, so both directions reverse.
@@ -1570,24 +1611,29 @@ int main() {
     true_corner.world.columns[5].tiles[9] = 0x60;
     true_corner.world.columns[4].tiles[10] = 0x60;
     true_corner.projectiles.superballs[0] = {
-        .active = true, .status = 0x09, .ttl = 10, .world_x = 45, .y = 111};
+        .active = true, .moving_right = true, .ttl = 10, .position = {45, 111}};
     sml::step_superballs(true_corner, {});
-    expect(true_corner.projectiles.superballs[0].status == 0x06);
+    expect(!true_corner.projectiles.superballs[0].moving_right &&
+           true_corner.projectiles.superballs[0].moving_up);
 
     // A roaming actor's replacement death script is transient. It no longer
     // inherits territory reversals or bounces forever at Expanded Y bounds.
     sml::GameResources shell_resources = block_resources(0x2C);
     shell_resources.levels[0].spawns.push_back(
-        {.id = {0, 0}, .actor = 0x04, .position = {80, 104}});
+        {.id = {0, 0}, .actor = sml::ActorKind::nokobon, .position = {80, 104}});
     shell_resources.actors.resize(0x13);
-    shell_resources.actors[0x04] = {
+    shell_resources.actors[0x04] = actor_fixture::actor({
         .id = 0x04,
         .dimensions = 0x11,
         .health = 0,
         .hit_replacements = {0, 0, 0, 0x12, 0},
         .commands = {},
-    };
-    shell_resources.actors[0x12] = {.id = 0x12, .dimensions = 0x11, .commands = {}};
+    });
+    shell_resources.actors[0x12] = actor_fixture::actor({
+        .id = 0x12,
+        .dimensions = 0x11,
+        .commands = {},
+    });
     sml::GameRules shell_rules = two_ball_rules;
     shell_rules.world = sml::WorldPolicy::expanded_persistent;
     sml::GameState shell_defeat;
@@ -1598,12 +1644,13 @@ int main() {
     expect(shell.expanded_lifetime == sml::ExpandedLifetime::authored_persistent &&
            shell.territory.response == sml::TerritoryResponse::reverse &&
            sml::hit_actor_with_superball(shell_defeat, shell));
-    expect(shell.actor == 0x12 && shell.lifecycle == sml::EntityLifecycle::active &&
+    expect(shell.actor == sml::ActorKind::unknown_12 &&
+           shell.lifecycle == sml::EntityLifecycle::active &&
            shell.expanded_lifetime == sml::ExpandedLifetime::transient &&
            shell.territory.response == sml::TerritoryResponse::none);
     shell.position.y = 175;
-    shell.speed = 0x20;
-    shell.orientation = 2;
+    actor_fixture::set_speed(shell, 0x20);
+    actor_fixture::set_heading(shell, 2);
     shell.duration = 1;
     sml::step_actors_after_contacts(shell_defeat);
     expect(shell.lifecycle == sml::EntityLifecycle::completed);
@@ -1617,11 +1664,11 @@ int main() {
     preset_change.session.score = 12'300;
     preset_change.camera.stream_x = 240.0F;
     preset_change.world.columns[0].tiles[0] = 0x2C;
-    preset_change.entities.entities[0].actor = 0x12;
+    preset_change.entities.entities[0].actor = sml::ActorKind::unknown_12;
     preset_change.entities.entities[0].defeat_sequence = true;
     sml::Entity stale_child;
     stale_child.id = {preset_change.entities.next_dynamic_id++};
-    stale_child.actor = 0x12;
+    stale_child.actor = sml::ActorKind::unknown_12;
     stale_child.lifecycle = sml::EntityLifecycle::active;
     preset_change.entities.entities.push_back(stale_child);
     preset_change.power_up.active = true;
@@ -1632,7 +1679,7 @@ int main() {
     sml::apply_runtime_rules(preset_change, changed_preset);
     expect(preset_change.rules.behavior == sml::BehaviorPreset::original &&
            preset_change.entities.entities.size() == 1 &&
-           preset_change.entities.entities[0].actor == 0x04 &&
+           preset_change.entities.entities[0].actor == sml::ActorKind::nokobon &&
            !preset_change.entities.entities[0].defeat_sequence &&
            preset_change.player.position == sml::Vec2i{321, 88} &&
            preset_change.session.score == 12'300 && preset_change.camera.stream_x == 240.0F &&
@@ -1644,41 +1691,41 @@ int main() {
     // cannot adopt actor 0D's authored persistent policy and bounce forever.
     sml::GameResources chained_resources = block_resources(0x2C);
     chained_resources.levels[0].spawns.push_back(
-        {.id = {0, 0}, .actor = 0x0E, .position = {80, 104}});
+        {.id = {0, 0}, .actor = sml::ActorKind::kumo, .position = {80, 104}});
     chained_resources.actors.resize(0x16);
-    chained_resources.actors[0x0D] = {
+    chained_resources.actors[0x0D] = actor_fixture::actor({
         .id = 0x0D,
         .dimensions = 0x11,
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0xFF}},
-    };
-    chained_resources.actors[0x0E] = {
+    });
+    chained_resources.actors[0x0E] = actor_fixture::actor({
         .id = 0x0E,
         .dimensions = 0x11,
         .health = 0,
         .hit_replacements = {0, 0, 0, 0x0F, 0},
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0xFF}},
-    };
-    chained_resources.actors[0x0F] = {
+    });
+    chained_resources.actors[0x0F] = actor_fixture::actor({
         .id = 0x0F,
         .commands = {{.type = sml::ActorCommandType::transform, .value = 0x15}},
-    };
-    chained_resources.actors[0x15] = {
+    });
+    chained_resources.actors[0x15] = actor_fixture::actor({
         .id = 0x15,
         .commands = {{.type = sml::ActorCommandType::transform, .value = 0x0D}},
-    };
+    });
     sml::GameState chained_defeat;
     sml::start_game(chained_defeat, std::move(chained_resources), shell_rules);
     expect(sml::start_level(chained_defeat, 0));
     sml::Entity& chained_actor = chained_defeat.entities.entities[0];
     chained_actor.lifecycle = sml::EntityLifecycle::active;
     expect(sml::hit_actor_with_superball(chained_defeat, chained_actor) &&
-           chained_actor.actor == 0x0F && chained_actor.defeat_sequence);
+           chained_actor.actor == sml::ActorKind::kumo_stomped && chained_actor.defeat_sequence);
     sml::step_actors_after_contacts(chained_defeat);
-    expect(chained_actor.actor == 0x0D && chained_actor.defeat_sequence &&
+    expect(chained_actor.actor == sml::ActorKind::unknown_0d && chained_actor.defeat_sequence &&
            chained_actor.expanded_lifetime == sml::ExpandedLifetime::transient &&
            chained_actor.territory.response == sml::TerritoryResponse::none);
     chained_actor.position.y = 176;
-    chained_actor.speed = 0;
+    chained_actor.speed = {};
     chained_actor.duration = 1;
     sml::step_actors_after_contacts(chained_defeat);
     expect(chained_actor.lifecycle == sml::EntityLifecycle::completed);
@@ -1687,28 +1734,29 @@ int main() {
     // script returns to the authored actor ID and regains its reviewed policy.
     sml::GameResources recovery_resources = block_resources(0x2C);
     recovery_resources.levels[0].spawns.push_back(
-        {.id = {0, 0}, .actor = 0x56, .position = {80, 104}});
+        {.id = {0, 0}, .actor = sml::ActorKind::pionpi, .position = {80, 104}});
     recovery_resources.actors.resize(0x58);
-    recovery_resources.actors[0x56] = {
+    recovery_resources.actors[0x56] = actor_fixture::actor({
         .id = 0x56,
         .dimensions = 0x11,
         .health = 0,
         .hit_replacements = {0, 0, 0, 0x57, 0},
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0xFF}},
-    };
-    recovery_resources.actors[0x57] = {
+    });
+    recovery_resources.actors[0x57] = actor_fixture::actor({
         .id = 0x57,
         .commands = {{.type = sml::ActorCommandType::transform, .value = 0x56}},
-    };
+    });
     sml::GameState recovery;
     sml::start_game(recovery, std::move(recovery_resources), shell_rules);
     expect(sml::start_level(recovery, 0));
     sml::Entity& recovering_actor = recovery.entities.entities[0];
     recovering_actor.lifecycle = sml::EntityLifecycle::active;
     expect(sml::hit_actor_with_superball(recovery, recovering_actor) &&
-           recovering_actor.actor == 0x57 && recovering_actor.defeat_sequence);
+           recovering_actor.actor == sml::ActorKind::pionpi_stomped &&
+           recovering_actor.defeat_sequence);
     sml::step_actors_after_contacts(recovery);
-    expect(recovering_actor.actor == 0x56 && !recovering_actor.defeat_sequence &&
+    expect(recovering_actor.actor == sml::ActorKind::pionpi && !recovering_actor.defeat_sequence &&
            recovering_actor.expanded_lifetime == sml::ExpandedLifetime::authored_persistent &&
            recovering_actor.territory.response == sml::TerritoryResponse::reverse);
 
@@ -1962,12 +2010,12 @@ int main() {
     expect(sml::start_level(transitional_switch, 2));
     transitional_switch.player.power_transition = sml::PowerTransition::growing;
     transitional_switch.player.power_transition_ticks = 0x30;
-    transitional_switch.player.animation = 3;
+    transitional_switch.player.pose = sml::PlayerPose::walk_three;
     sml::step_game(transitional_switch);
     expect(transitional_switch.phase == sml::GamePhase::level_complete &&
            transitional_switch.player.form == sml::PlayerForm::small &&
            transitional_switch.player.power_transition == sml::PowerTransition::none &&
-           transitional_switch.player.animation == 0);
+           transitional_switch.player.pose == sml::PlayerPose::standing);
 
     sml::GameState airborne_switch;
     sml::start_game(airborne_switch, boss_switch_resources);
@@ -1985,42 +2033,44 @@ int main() {
     // the converted explosion scripts during countdown.
     sml::GameResources boss_actor_resources = boss_switch_resources;
     boss_actor_resources.actors.resize(0x28);
-    boss_actor_resources.actors[1] = {
+    boss_actor_resources.actors[1] = actor_fixture::actor({
         .id = 1,
         .dimensions = 0x33,
         .health = 0xC4,
         .commands = {{.type = sml::ActorCommandType::wait, .value = 3}},
-    };
-    boss_actor_resources.actors[0x27] = {
+    });
+    boss_actor_resources.actors[0x27] = actor_fixture::actor({
         .id = 0x27,
         .commands =
             {
                 {.type = sml::ActorCommandType::sprite, .value = 0x14},
                 {.type = sml::ActorCommandType::wait, .value = 6},
             },
-    };
+    });
     sml::GameState boss_explosion;
     sml::start_game(boss_explosion, std::move(boss_actor_resources));
     expect(sml::start_level(boss_explosion, 2));
     sml::Entity boss_actor;
     boss_actor.id = {100};
-    boss_actor.actor = 1;
-    boss_actor.authored_actor = 1;
+    boss_actor.actor = sml::actor_kind(1);
+    boss_actor.authored_actor = sml::actor_kind(1);
     boss_actor.lifecycle = sml::EntityLifecycle::active;
     boss_actor.position = {100, 80};
     boss_actor.authored_position = boss_actor.position;
-    boss_actor.dimensions = 0x33;
-    boss_actor.health = 0xC4;
+    boss_actor.bounds = actor_fixture::bounds(0x33);
+    boss_actor.health = 4;
+    boss_actor.reward = sml::ScoreKind::points_5000;
     boss_explosion.entities.entities.push_back(boss_actor);
     sml::step_game(boss_explosion);
     expect(boss_explosion.entities.entities[0].duration == 2);
     boss_explosion.completion.timer = 1;
     sml::step_game(boss_explosion);
     expect(boss_explosion.completion.stage == sml::CompletionStage::score_countdown &&
-           boss_explosion.entities.entities[0].actor == 0x27 &&
+           boss_explosion.entities.entities[0].actor == sml::ActorKind::explosion &&
            boss_explosion.entities.entities[0].duration == 2 &&
-           boss_explosion.entities.entities[0].dimensions == 0x33 &&
-           boss_explosion.entities.entities[0].health == 0xC4 &&
+           boss_explosion.entities.entities[0].bounds == actor_fixture::bounds(0x33) &&
+           boss_explosion.entities.entities[0].health == 4 &&
+           boss_explosion.entities.entities[0].reward == sml::ScoreKind::points_5000 &&
            has_event(boss_explosion, sml::EventType::explosion_requested, 0));
     sml::step_game(boss_explosion);
     expect(boss_explosion.entities.entities[0].duration == 1);
@@ -2063,7 +2113,7 @@ int main() {
     sml::step_game(bonus);
     sml::step_game(bonus);
     expect(bonus.bonus.stage == sml::BonusStage::waiting && bonus.bonus.player_floor == 1 &&
-           bonus.bonus.prizes[0] == 1);
+           bonus.bonus.prizes[0] == sml::BonusPrize::one_life);
     for (int tick = 0; tick < 4; ++tick)
         sml::step_game(bonus);
     expect(bonus.bonus.stage == sml::BonusStage::waiting && bonus.bonus.ladder_status == 1);
@@ -2084,11 +2134,12 @@ int main() {
     sml::GameState flower;
     flower.player.form = sml::PlayerForm::super;
     flower.bonus.stage = sml::BonusStage::award;
-    flower.bonus.prizes[0] = 0xE5;
+    flower.bonus.prizes[0] = sml::BonusPrize::flower;
     flower.bonus.player_floor = 0;
     flower.bonus.animation_timer = 0;
     sml::step_bonus(flower, {});
-    expect(flower.bonus.prize_state == 0x10);
+    expect(flower.bonus.award_stage == sml::BonusAwardStage::flower &&
+           flower.bonus.flower_animation_step == 0);
     for (int tick = 0; tick < 100 && flower.player.form != sml::PlayerForm::fire; ++tick)
         sml::step_bonus(flower, {});
     expect(flower.player.form == sml::PlayerForm::fire);
@@ -2096,15 +2147,16 @@ int main() {
     sml::GameState original_duplicate;
     original_duplicate.player.form = sml::PlayerForm::fire;
     original_duplicate.bonus.stage = sml::BonusStage::award;
-    original_duplicate.bonus.prizes[0] = 0xE5;
+    original_duplicate.bonus.prizes[0] = sml::BonusPrize::flower;
     sml::step_bonus(original_duplicate, {});
-    expect(original_duplicate.bonus.prize_state == 1 && original_duplicate.session.lives == 2);
+    expect(original_duplicate.bonus.award_stage == sml::BonusAwardStage::hold &&
+           original_duplicate.session.lives == 2);
 
     sml::GameState enhanced_duplicate;
     enhanced_duplicate.rules = sml::enhanced_rules();
     enhanced_duplicate.player.form = sml::PlayerForm::fire;
     enhanced_duplicate.bonus.stage = sml::BonusStage::award;
-    enhanced_duplicate.bonus.prizes[0] = 0xE5;
+    enhanced_duplicate.bonus.prizes[0] = sml::BonusPrize::flower;
     enhanced_duplicate.bonus.animation_timer = 0;
     sml::step_bonus(enhanced_duplicate, {});
     for (int tick = 0; tick < 100 && enhanced_duplicate.session.lives == 2; ++tick)

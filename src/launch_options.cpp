@@ -49,7 +49,7 @@ bool parse_launch_options(int argc, char** argv, LaunchOptions& options) {
                 return false;
             options.zoom = zoom;
 
-        // Named choices become explicit overrides of the persisted profile.
+            // Named choices become explicit overrides of the persisted profile.
         } else if (argument == "--enhanced") {
             options.behavior = BehaviorPreset::enhanced;
         } else if (argument == "--original") {

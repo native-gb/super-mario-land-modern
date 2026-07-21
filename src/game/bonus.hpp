@@ -1,5 +1,6 @@
 #pragma once
 
+#include "game/bonus_prize.hpp"
 #include "game/input.hpp"
 
 #include <array>
@@ -23,9 +24,11 @@ enum class BonusStage : std::uint8_t {
     exit,
 };
 
+enum class BonusAwardStage : std::uint8_t { none, lives, flower, hold };
+
 struct BonusState {
     BonusStage stage{BonusStage::none};
-    std::array<std::uint8_t, 4> prizes{};
+    std::array<BonusPrize, 4> prizes{};
     std::uint8_t prize_rotation{};
     std::uint8_t start_floor{};
     bool setup_override{};
@@ -35,12 +38,15 @@ struct BonusState {
     std::uint8_t ladder_status{};
     std::uint8_t selected_ladder{};
     std::uint8_t frame_counter{};
-    std::uint8_t prize_state{};
-    std::uint8_t end_timer{0x40};
-    std::uint8_t animation_timer{0x40};
+    BonusPrize selected_prize{BonusPrize::none};
+    BonusAwardStage award_stage{BonusAwardStage::none};
+    std::uint8_t lives_remaining{};
+    std::uint8_t flower_animation_step{};
+    std::uint8_t end_timer{64};
+    std::uint8_t animation_timer{64};
     std::uint8_t life_animation_stage{};
     std::uint8_t life_animation_step{};
-    int life_icon_y{0x38};
+    int life_icon_y{56};
     bool life_icon_visible{};
 };
 

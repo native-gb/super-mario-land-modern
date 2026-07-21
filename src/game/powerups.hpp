@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/actor_kind.hpp"
+#include "game/resources.hpp"
 #include "game/world.hpp"
 
 #include <cstdint>
@@ -8,20 +10,30 @@ namespace sml {
 
 struct GameState;
 
+enum class PowerUpFrame : std::uint8_t {
+    none,
+    mushroom,
+    heart,
+    star,
+    flower_one,
+    flower_two,
+};
+
 struct PowerUp {
     bool active{};
-    std::uint8_t content{};
-    std::uint8_t actor{0xFF};
+    ActorKind source{ActorKind::mushroom_emerging};
+    ActorKind kind{ActorKind::mushroom_emerging};
     std::uint8_t age{};
-    std::uint8_t speed{};
-    std::uint8_t orientation{};
-    std::uint8_t sprite{};
-    std::uint8_t flags{};
-    std::uint8_t script{};
+    Vec2i speed;
+    bool moving_right{};
+    bool moving_down{};
+    PowerUpFrame frame{PowerUpFrame::none};
+    ActorMovementRules movement;
+    std::uint8_t command_offset{};
     std::uint8_t duration{};
-    std::uint8_t subcounter{};
-    int world_x{};
-    int y{};
+    std::uint8_t motion_phase{};
+    std::uint8_t motion_interval{};
+    Vec2i position;
 };
 
 void spawn_power_up(GameState& game, const BlockState& block);

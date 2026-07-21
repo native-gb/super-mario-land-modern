@@ -10,18 +10,28 @@
 namespace sml {
 namespace {
 
+constexpr int original_right_edge = 162;
+constexpr int original_left_edge = 4;
+constexpr int stage_projectile_top = 16;
+constexpr int stage_projectile_bottom = 168;
+constexpr std::uint8_t projectile_lifetime = 255;
+
 void remove(Superball& ball) {
+    // Retirement clears gameplay direction and the vertical anchor. Preserve
+    // the last horizontal position/lifetime exactly as the public baseline;
+    // neither participates again until the slot is replaced by a new shot.
     ball.active = false;
-    ball.status = 0;
-    ball.y = 0;
+    ball.moving_right = false;
+    ball.moving_up = false;
+    ball.position.y = 0;
 }
 
 int actor_width(const Entity& entity) {
-    return std::max(8, static_cast<int>((entity.dimensions & 0x70U) >> 1U));
+    return entity.bounds.width;
 }
 
 int actor_height(const Entity& entity) {
-    return std::max(8, static_cast<int>(entity.dimensions & 0x0FU) * 8);
+    return entity.bounds.height;
 }
 
 std::optional<std::size_t> touch_tile(GameState& game, int raw_x, int raw_y) {
@@ -35,18 +45,19 @@ std::optional<std::size_t> touch_tile(GameState& game, int raw_x, int raw_y) {
     const auto row = static_cast<std::size_t>((y - level_top) / tile_size);
     if (column >= game.world.columns.size() || row >= level_rows)
         return std::nullopt;
-    const std::uint8_t tile = tile_at(game.world, column, row);
-    if (tile == 0xF4) {
-        (void)set_tile(game.world, column, row, 0x2C);
+    const TerrainRole terrain = terrain_at(game.world, column, row);
+    if (terrain == TerrainRole::coin) {
+        (void)replace_terrain(game.world, column, row, TerrainReplacement::blank);
         game.pending_coin_award = 1;
     }
-    return tile >= 0x60 ? std::optional<std::size_t>(column * level_rows + row) : std::nullopt;
+    return blocks_projectile(terrain) ? std::optional<std::size_t>(column * level_rows + row)
+                                      : std::nullopt;
 }
 
 bool hit_actor(GameState& game, Superball& ball) {
-    const int projectile_left = ball.world_x - 8;
+    const int projectile_left = ball.position.x - 8;
     const int projectile_right = projectile_left + 4;
-    const int projectile_top = ball.y - 16;
+    const int projectile_top = ball.position.y - 16;
     const int projectile_bottom = projectile_top + 3;
     for (Entity& entity : game.entities.entities) {
         if (entity.lifecycle != EntityLifecycle::active)
@@ -61,7 +72,7 @@ bool hit_actor(GameState& game, Superball& ball) {
         }
         if (!hit_actor_with_superball(game, entity))
             continue;
-        ball.world_x = static_cast<int>(game.camera.stream_x);
+        ball.position.x = static_cast<int>(game.camera.stream_x);
         remove(ball);
         return true;
     }
@@ -75,34 +86,33 @@ void step_superball(GameState& game, Superball& ball) {
     }
     --ball.ttl;
 
-    const bool moving_right = (ball.status & 1U) != 0;
-    ball.world_x += moving_right ? 2 : -2;
+    ball.position.x += ball.moving_right ? 2 : -2;
     if (game.rules.world == WorldPolicy::original_streaming) {
-        const int screen_x = ball.world_x - static_cast<int>(game.camera.stream_x);
-        if ((moving_right && screen_x >= 0xA2) || (!moving_right && screen_x < 4)) {
+        const int screen_x = ball.position.x - static_cast<int>(game.camera.stream_x);
+        if ((ball.moving_right && screen_x >= original_right_edge) ||
+            (!ball.moving_right && screen_x < original_left_edge)) {
             remove(ball);
             return;
         }
     }
-    const int horizontal_x = ball.world_x + (moving_right ? 3 : -2);
-    const std::optional<std::size_t> horizontal = touch_tile(game, horizontal_x, ball.y);
+    const int horizontal_x = ball.position.x + (ball.moving_right ? 3 : -2);
+    const std::optional<std::size_t> horizontal = touch_tile(game, horizontal_x, ball.position.y);
 
     std::optional<std::size_t> vertical;
-    const bool moving_up = (ball.status & 4U) != 0;
-    if (moving_up) {
-        ball.y -= 2;
-        if (ball.y < 0x10) {
+    if (ball.moving_up) {
+        ball.position.y -= 2;
+        if (ball.position.y < stage_projectile_top) {
             remove(ball);
             return;
         }
-        vertical = touch_tile(game, ball.world_x, ball.y - 1);
+        vertical = touch_tile(game, ball.position.x, ball.position.y - 1);
     } else {
-        ball.y += 2;
-        if (ball.y >= 0xA8) {
+        ball.position.y += 2;
+        if (ball.position.y >= stage_projectile_bottom) {
             remove(ball);
             return;
         }
-        vertical = touch_tile(game, ball.world_x, ball.y + 4);
+        vertical = touch_tile(game, ball.position.x, ball.position.y + 4);
     }
 
     bool reverse_horizontal = horizontal.has_value();
@@ -121,12 +131,10 @@ void step_superball(GameState& game, Superball& ball) {
         else if (same_column)
             reverse_vertical = false;
     }
-    if (reverse_horizontal) {
-        ball.status = static_cast<std::uint8_t>((ball.status & 0xFCU) | (moving_right ? 2U : 1U));
-    }
-    if (reverse_vertical) {
-        ball.status = static_cast<std::uint8_t>((ball.status & 0xF3U) | (moving_up ? 8U : 4U));
-    }
+    if (reverse_horizontal)
+        ball.moving_right = !ball.moving_right;
+    if (reverse_vertical)
+        ball.moving_up = !ball.moving_up;
     (void)hit_actor(game, ball);
 }
 
@@ -147,10 +155,11 @@ void step_superballs(GameState& game, const StepInput& input) {
         const int anchor_x = game.player.position.x + 16;
         *free = {
             .active = true,
-            .status = static_cast<std::uint8_t>(game.player.facing_left ? 0x0A : 0x09),
-            .ttl = 0xFF,
-            .world_x = anchor_x + (game.player.facing_left ? -8 : 2),
-            .y = game.player.position.y + 20,
+            .moving_right = !game.player.facing_left,
+            .moving_up = false,
+            .ttl = projectile_lifetime,
+            .position = {anchor_x + (game.player.facing_left ? -8 : 2),
+                         game.player.position.y + 20},
         };
         game.events.items.push_back({EventType::superball_fired});
     }

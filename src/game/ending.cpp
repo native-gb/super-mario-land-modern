@@ -12,8 +12,13 @@
 namespace sml {
 namespace ending_detail {
 
+constexpr std::uint8_t monster_curve_apex = 127;
+constexpr int scene_floor_y = 126;
+
 constexpr std::array<std::uint8_t, 27> monster_jump_curve{{
-    4, 4, 3, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 0, 0, 0x7F,
+    4, 4, 3, 3, 2, 2, 2, 2, 2,
+    2, 2, 2, 2, 1, 1, 1, 1, 1,
+    1, 1, 0, 1, 0, 1, 0, 0, monster_curve_apex,
 }};
 bool timer_elapsed(std::uint16_t& timer) {
     // The interrupt decrements the hardware timer before dispatch, so one
@@ -39,7 +44,7 @@ bool reveal_message(GameState& game, std::size_t character_count) {
     if (ending.message_characters >= character_count)
         return true;
     ++ending.message_characters;
-    ending.timer = 0x0C;
+    ending.timer = 12;
     return false;
 }
 
@@ -55,15 +60,15 @@ void walk_player_right(GameState& game) {
 
     // The partially streamed bank-three transition contains two short
     // landings separated by gaps before the Fake Daisy scene.
-    int floor_anchor = 0x7E;
+    int floor_anchor = scene_floor_y;
     if (ending.stage == EndingStage::walk_off) {
-        if (ending.player_x <= 0x9A)
-            floor_anchor = 0x5E;
-        else if (ending.player_x < 0x9E)
+        if (ending.player_x <= 154)
+            floor_anchor = 94;
+        else if (ending.player_x < 158)
             floor_anchor = 0;
-        else if (ending.player_x <= 0xAA)
-            floor_anchor = 0x66;
-        else if (ending.player_x < 0xB3)
+        else if (ending.player_x <= 170)
+            floor_anchor = 102;
+        else if (ending.player_x < 179)
             floor_anchor = 0;
     }
     if (floor_anchor != 0) {
@@ -90,9 +95,11 @@ void finish_fake_daisy(GameState& game) {
 using ending_detail::finish_fake_daisy;
 using ending_detail::monster_jump_curve;
 using ending_detail::reveal_message;
+using ending_detail::scene_floor_y;
 using ending_detail::set_stage;
 using ending_detail::timer_elapsed;
 using ending_detail::walk_player_right;
+using ending_detail::wrap_scene_coordinate;
 
 void begin_boss_ending(GameState& game) {
     // World-three exits turn every remaining actor into the shared explosion
@@ -103,7 +110,7 @@ void begin_boss_ending(GameState& game) {
     const int current_origin = static_cast<int>(game.camera.stream_x - game.camera.x);
     game.ending = {
         .stage = EndingStage::boss_load,
-        .timer = 0x06,
+        .timer = 6,
         .player_x = game.player.position.x - static_cast<int>(game.camera.stream_x) + 16,
         .player_y = game.player.position.y + 22,
         .scene_origin_x = std::clamp(current_origin, 0, maximum_origin),
@@ -121,7 +128,7 @@ void begin_final_ending(GameState& game) {
     game.phase = GamePhase::ending;
     game.ending = {
         .stage = EndingStage::tatanga_dying,
-        .timer = 0xFF,
+        .timer = 255,
         .effect_timer = 1,
         .player_x = game.player.position.x - static_cast<int>(game.camera.stream_x) + 16,
         .player_y = game.player.position.y + 22,
@@ -146,13 +153,13 @@ void step_ending(GameState& game, const StepInput& input) {
         if (!game.resources.actors.empty())
             step_actors_after_contacts(game);
         if (timer_elapsed(ending.timer))
-            set_stage(game, EndingStage::boss_gate_wait, 0x40);
+            set_stage(game, EndingStage::boss_gate_wait, 64);
         return;
     case EndingStage::boss_gate_wait:
         if (!game.resources.actors.empty())
             step_actors_after_contacts(game);
         if (timer_elapsed(ending.timer)) {
-            set_stage(game, EndingStage::boss_gate_opening, 0x08);
+            set_stage(game, EndingStage::boss_gate_opening, 8);
             ending.counter = 5;
         }
         return;
@@ -162,11 +169,11 @@ void step_ending(GameState& game, const StepInput& input) {
         if (ending.counter != 0)
             --ending.counter;
         if (ending.counter == 0) {
-            set_stage(game, EndingStage::boss_gate_open, 0x10);
+            set_stage(game, EndingStage::boss_gate_open, 16);
             return;
         }
-        ending.timer = 0x08;
-        game.events.items.push_back({EventType::ending_effect_requested, {}, 0x0B});
+        ending.timer = 8;
+        game.events.items.push_back(ending_effect_request(EndingEffect::gate_pulse));
         return;
     case EndingStage::boss_gate_open:
         if (timer_elapsed(ending.timer)) {
@@ -176,21 +183,21 @@ void step_ending(GameState& game, const StepInput& input) {
         return;
     case EndingStage::walk_off:
         walk_player_right(game);
-        if (ending.player_x >= 0xC0)
-            set_stage(game, EndingStage::prepare_fake_daisy, 0x20);
+        if (ending.player_x >= 192)
+            set_stage(game, EndingStage::prepare_fake_daisy, 32);
         return;
     case EndingStage::prepare_fake_daisy:
         if (!timer_elapsed(ending.timer))
             return;
-        ending.player_x = 0xB0;
-        ending.player_y = 0x7E;
+        ending.player_x = 176;
+        ending.player_y = scene_floor_y;
         ending.daisy_x = 0;
-        ending.daisy_y = 0x7E;
+        ending.daisy_y = scene_floor_y;
         ending.daisy_visible = true;
         game.player.position.x = static_cast<int>(game.camera.stream_x) + ending.player_x - 16;
         game.player.position.y = ending.player_y - 22;
-        game.player.animation = static_cast<std::uint8_t>(game.player.animation & 0xF0U);
-        set_stage(game, EndingStage::scroll_to_fake_daisy, 0xA1);
+        game.player.pose = PlayerPose::standing;
+        set_stage(game, EndingStage::scroll_to_fake_daisy, 161);
         return;
 
     // The same player and camera world coordinates scroll into the Fake Daisy
@@ -200,18 +207,18 @@ void step_ending(GameState& game, const StepInput& input) {
             set_stage(game, EndingStage::approach_fake_daisy);
             return;
         }
-        ending.scroll_x = (ending.scroll_x + 1) & 0xFF;
+        ending.scroll_x = wrap_scene_coordinate(ending.scroll_x + 1);
         game.camera.stream_x += 1.0F;
         follow_scripted_stream(game.camera, game.rules, world_width(game.world));
         ending.player_x = game.player.position.x - static_cast<int>(game.camera.stream_x) + 16;
-        ending.daisy_x = (ending.daisy_x - 1) & 0xFF;
+        ending.daisy_x = wrap_scene_coordinate(ending.daisy_x - 1);
         return;
     case EndingStage::approach_fake_daisy:
         walk_player_right(game);
-        if (ending.player_x < 0x4C)
+        if (ending.player_x < 76)
             return;
-        ending.player_x = 0x4C;
-        game.player.animation = static_cast<std::uint8_t>(game.player.animation & 0xF0U);
+        ending.player_x = 76;
+        game.player.pose = PlayerPose::standing;
         ending.message_characters = 0;
         set_stage(game, EndingStage::fake_daisy_message);
         return;
@@ -221,7 +228,7 @@ void step_ending(GameState& game, const StepInput& input) {
         ending.message_characters = 0;
         ending.daisy_visible = false;
         ending.morph_visible = false;
-        set_stage(game, EndingStage::fake_daisy_morph, 0x08);
+        set_stage(game, EndingStage::fake_daisy_morph, 8);
         ending.counter = 8;
         return;
 
@@ -236,15 +243,15 @@ void step_ending(GameState& game, const StepInput& input) {
             ending.morph_visible = false;
             ending.daisy_visible = true;
             set_stage(game, EndingStage::fake_daisy_monster_leaves);
-            ending.daisy_y = 0x7E;
+            ending.daisy_y = scene_floor_y;
             ending.counter = 52;
             return;
         }
         ending.morph_visible = true;
         ending.morph_tile = (ending.counter & 1U) != 0 ? 6 : 7;
         if ((ending.counter & 1U) == 0)
-            game.events.items.push_back({EventType::ending_effect_requested, {}, 3});
-        ending.timer = 0x08;
+            game.events.items.push_back(ending_effect_request(EndingEffect::morph_noise));
+        ending.timer = 8;
         return;
     case EndingStage::fake_daisy_monster_leaves: {
         if (ending.effect_timer != 0) {
@@ -260,12 +267,12 @@ void step_ending(GameState& game, const StepInput& input) {
         ++ending.counter;
         if (ending.counter == 53U) {
             ending.counter = 0;
-            ending.daisy_y = 0x7E;
-            ending.effect_timer = 0x40;
+            ending.daisy_y = scene_floor_y;
+            ending.effect_timer = 64;
         }
         if ((curve & 1U) == 0)
             ++ending.daisy_x;
-        if (ending.daisy_x >= 0xD0) {
+        if (ending.daisy_x >= 208) {
             ending.daisy_visible = false;
             finish_fake_daisy(game);
         }
@@ -308,10 +315,10 @@ std::uint8_t ending_disintegration_step(const EndingState& ending) {
 
 std::uint8_t ending_hangar_columns_cleared(const EndingState& ending) {
     if (ending.stage > EndingStage::hangar_exit)
-        return 0x21;
+        return 33;
     if (ending.stage != EndingStage::hangar_exit)
         return 0;
-    return static_cast<std::uint8_t>(0x21U - ending.counter);
+    return static_cast<std::uint8_t>(33U - ending.counter);
 }
 
 bool ending_monster_grounded(const EndingState& ending) {

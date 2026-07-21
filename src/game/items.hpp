@@ -12,17 +12,19 @@ struct GameState;
 struct BlockBounce {
     bool active{};
     bool finishing{};
-    TileMutation tile;
+    TilePosition tile;
     std::uint8_t age{};
     int player_start_y{};
-    std::uint8_t restore_tile{0x7F};
+    TerrainReplacement restore{TerrainReplacement::used_block};
     bool coin_award{};
 };
 
+enum class BlockFragmentPhase : std::uint8_t { rising, falling, finished };
+
 struct BlockFragment {
     bool active{};
-    std::uint8_t status{};
-    std::uint8_t curve{};
+    BlockFragmentPhase phase{BlockFragmentPhase::rising};
+    std::uint8_t trajectory_step{};
     Vec2i position;
     bool moving_left{};
 };

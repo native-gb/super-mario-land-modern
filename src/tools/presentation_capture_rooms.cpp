@@ -13,7 +13,7 @@ bool begin_pipe_entry(GameState& game, std::size_t route_index) {
     if (route_index >= game.world.pipes.size())
         return false;
     const PipeRoute& route = game.world.pipes[route_index];
-    if (tile_at(game.world, route.column, route.row) != 0x70)
+    if (terrain_at(game.world, route.column, route.row) != TerrainRole::downward_pipe)
         return false;
 
     game.camera.stream_x = static_cast<float>((route.column / 20U) * 160U);

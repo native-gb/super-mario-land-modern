@@ -43,10 +43,12 @@ enum class EndingStage : std::uint8_t {
     the_end,
 };
 
+enum class EndingCloudKind : std::uint8_t { none, small, large };
+
 struct EndingCloud {
     int x{};
     int y{};
-    std::uint8_t sprite{};
+    EndingCloudKind kind{EndingCloudKind::none};
 };
 
 struct EndingState {

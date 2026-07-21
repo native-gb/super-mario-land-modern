@@ -1,5 +1,9 @@
 #pragma once
 
+#include "game/actor_kind.hpp"
+#include "game/audio_cues.hpp"
+#include "game/bonus_prize.hpp"
+#include "game/score.hpp"
 #include "game/types.hpp"
 
 #include <array>
@@ -36,19 +40,84 @@ enum class ActorCommandType : std::uint8_t {
     end,
 };
 
+struct ActorFrameId {
+    std::uint8_t index{};
+
+    bool operator==(const ActorFrameId&) const = default;
+};
+
+enum class VerticalCollision : std::uint8_t { pass, ignore_contact, reverse, restart_script };
+enum class HorizontalCollision : std::uint8_t { pass, ignore_contact, reverse, restart_script };
+
+struct ActorBounds {
+    int width{8};
+    int height{8};
+    int movement_height{8};
+    int aim_offset{4};
+    bool supports_player{};
+
+    bool operator==(const ActorBounds&) const = default;
+};
+
+struct ActorMovementRules {
+    bool avoids_edges{};
+    bool waits_for_ground{};
+    HorizontalCollision horizontal_collision{HorizontalCollision::pass};
+    VerticalCollision upward_collision{VerticalCollision::pass};
+    VerticalCollision downward_collision{VerticalCollision::pass};
+
+    bool operator==(const ActorMovementRules&) const = default;
+};
+
+enum class HitResponseKind : std::uint8_t { none, transform, defeat };
+
+struct HitResponse {
+    HitResponseKind kind{HitResponseKind::none};
+    ActorKind actor{ActorKind::chibibo};
+
+    bool operator==(const HitResponse&) const = default;
+};
+
+enum class ActorHit : std::uint8_t { stomp, block, touch, superball, vehicle_or_star };
+
+struct ActorHeading {
+    bool aim_vertical{};
+    bool aim_horizontal{};
+    bool flip_vertical{};
+    bool flip_horizontal{};
+    bool set_vertical{};
+    bool down{};
+    bool set_horizontal{};
+    bool right{};
+};
+
 struct ActorCommand {
     ActorCommandType type{ActorCommandType::end};
-    std::uint8_t value{};
+    Vec2i speed;
+    ActorHeading heading;
+    ActorMovementRules movement;
+    ActorKind actor{ActorKind::chibibo};
+    std::uint8_t phase{};
+    std::uint8_t interval{};
     std::uint8_t script_offset{};
+    std::uint8_t wait_ticks{};
+    bool continue_when_close{};
+    int proximity_distance{};
+    ActorFrameId frame;
+    NoiseCueId noise_cue;
+    PulseCueId pulse_cue;
+    MusicCueId music_cue;
+    int screen_y{};
 };
 
 struct ActorResource {
-    std::uint8_t id{};
-    std::uint8_t flags{};
-    std::uint8_t dimensions{};
-    std::uint8_t health{};
-    std::array<std::uint8_t, 5> hit_replacements{};
-    std::uint8_t preview_sprite{};
+    ActorKind kind{ActorKind::chibibo};
+    ActorMovementRules movement;
+    ActorBounds bounds;
+    int hit_points{};
+    ScoreKind reward{ScoreKind::none};
+    std::array<HitResponse, 5> hit_responses{};
+    ActorFrameId preview_frame;
     std::vector<ActorCommand> commands;
 };
 
@@ -58,17 +127,26 @@ struct AuthoredColumn {
 
 struct AuthoredSpawn {
     SpawnId id;
-    std::uint8_t actor{};
+    ActorKind actor{ActorKind::chibibo};
     std::uint8_t progress{};
     Vec2i position;
     bool expert_only{};
+};
+
+enum class BlockContentKind : std::uint8_t { none, actor, multi_coin, empty };
+
+struct BlockContent {
+    BlockContentKind kind{BlockContentKind::none};
+    ActorKind actor{ActorKind::chibibo};
+
+    bool operator==(const BlockContent&) const = default;
 };
 
 struct AuthoredBlock {
     std::size_t column{};
     std::size_t row{};
     std::uint8_t tile{};
-    std::uint8_t content{};
+    BlockContent content;
 };
 
 struct PipeRoute {
@@ -119,7 +197,7 @@ struct GameResources {
     std::vector<LevelResource> levels;
     std::vector<ActorResource> actors;
     std::vector<DemoResource> demos;
-    std::array<std::array<std::uint8_t, 4>, 4> bonus_prize_rotations{};
+    std::array<std::array<BonusPrize, 4>, 4> bonus_prize_rotations{};
 };
 
 } // namespace sml

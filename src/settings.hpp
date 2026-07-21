@@ -9,13 +9,18 @@
 namespace sml::settings {
 
 struct Settings {
+    // Deterministic game and presentation policy.
     GameRules rules{original_rules()};
+
+    // Window, renderer, and presentation cadence.
     bool fullscreen{};
     video::RenderBackend renderer{video::RenderBackend::gpu_atlas};
     bool motion_interpolation{true};
     int render_rate_limit{240};
     bool vsync{true};
     bool suspend_when_inactive{true};
+
+    // Host input profile and output levels.
     int control_profile{};
     float music_volume{0.8F};
     float effects_volume{0.9F};

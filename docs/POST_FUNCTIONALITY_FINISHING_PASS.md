@@ -3,10 +3,10 @@
 ## Status
 
 The public release at `47d3b0898d549c624e8b28104e729b328c9a798b`
-is the functional and distribution baseline. It is not the code-quality finish
-line. Super Mario Land Modern still needs the dedicated architecture,
-readability, and naming pass that Tetris Modern received after its behavior was
-working.
+is the functional and distribution baseline. The dedicated architecture,
+readability, and naming pass was completed against that baseline on 2026-07-21.
+This document records both the standard used and the evidence required to keep
+the resulting shape intact.
 
 This pass must not be treated as a new translation or an opportunity to change
 the game casually. Preserve the validated Original and Expanded behavior while
@@ -59,37 +59,37 @@ Several important parts of the intended result are already present:
 The finishing pass should strengthen these boundaries. It should not replace
 them with a new framework.
 
-## Evidence that the pass remains open
+## Baseline findings addressed
 
-At the release baseline, several files still carry implementation-history
+At the release baseline, several files carried implementation-history
 weight rather than one obvious native responsibility. Examples include
 `game/actors.cpp` at more than 1,100 lines, `video/frame.cpp` at more than 700,
 and `content/levels.cpp`, `game/state.cpp`, `debug_menu.cpp`, and
-`game/powerups.cpp` at more than 500 lines each. File size is not itself a bug,
-but these files must be reviewed for cohesive splits instead of accepted as
-finished by default.
+`game/powerups.cpp` at more than 500 lines each. They have now been split by
+concrete actor, phase, content, presentation, debug, and host responsibility.
+The largest implementation unit after the pass is 328 lines; file size was not
+used as a substitute for reviewing cohesion.
 
-Ordinary gameplay also still contains raw actor numbers, animation numbers,
+Ordinary gameplay also contained raw actor numbers, animation numbers,
 packed speed/dimension/health masks, command-byte tests, and unexplained timing
 or coordinate literals. Some numeric values are legitimate decoded content
 identities or exact compatibility constants. The problem is allowing their
 encoded representation to become the vocabulary of native rules. Content
 boundaries may retain exact bytes and provenance; game code should normally
 consume named actors, decoded commands, semantic flags, and constants named for
-the behavior they express.
+the behavior they express. Gameplay now uses those semantic values; raw actor
+catalog identities and terrain tile mappings remain at the explicit boundaries
+documented in `ARCHITECTURE.md`.
 
-The current `game/flow.cpp` is also a broad historical bucket spanning death,
+The former `game/flow.cpp` was also a broad historical bucket spanning death,
 level completion, game over, terrain-driven transitions, and presentation-era
-state. Super Mario Land needs those behaviors, but it does not need a vague
-catch-all flow owner. The pass should move them into concrete domains such as
-level start, death, completion, game over, pipe/room transition, and campaign
-progression, with phase dispatch remaining direct and visible.
+state. It has been replaced by concrete level-start, death, completion,
+game-over, pipe/room, title, session, bonus, and ending domains, with phase
+dispatch remaining direct and visible.
 
-Finally, large state structs and important update functions do not yet use the
-Tetris rhythm consistently: fields grouped into named categories, followed by
-cohesive paragraphs of code introduced by short intent comments. The existing
-good examples establish the style; the pass must apply it across the remaining
-domains.
+Large state structs and important update functions now use the Tetris rhythm
+consistently: fields are grouped into named categories, and cohesive paragraphs
+are introduced by short comments that explain intent or ordering.
 
 ## Target code shape
 
@@ -226,3 +226,31 @@ The finishing pass is complete only when:
 
 Functional completeness made the game releasable. This pass makes the source
 worthy of the word **Modern**.
+
+## Completion evidence
+
+The 2026-07-21 finishing run established:
+
+- strict Debug, Release, and ASan/UBSan builds with all 15 CTest targets passing
+  in each configuration;
+- 68/68 scenario traces exactly equal to the `47d3b08` executable, including
+  Original, Enhanced, and Expanded state observed by the corpus;
+- all 546 presentation captures exactly equal to the `47d3b08` executable;
+- all 18 Expanded direct-input/virtual-controller combinations equal at three
+  resolutions and zoom extremes;
+- all 19 music programs equal to the cartridge driver samples;
+- CPU-raster/GPU-atlas equality tests, ROM decode smoke, three-frame SDL render
+  smoke, the 99-entry actor audit, and source/artifact distribution audits;
+- an Emscripten 6.0.3 build from the working tree and the complete SML browser
+  smoke against a throwaway website snapshot; the website repository itself
+  was neither changed nor deployed;
+- no SDL, Gubsy, ImGui, or filesystem dependency in `src/game/`, no aggregate
+  application owner, and no raw hexadecimal gameplay vocabulary outside the
+  actor-catalog and terrain boundaries.
+
+The current optional sibling reference repositories have moved since the
+public baseline: their comparators report four semantic scenario deviations and
+24 presentation-capture deviations that reproduce unchanged with `47d3b08`.
+They are therefore recorded as external baseline drift, not cleanup
+regressions. Controller comparison reaches the same four semantic deviations
+without an additional host-input mismatch. See `REFERENCE_VALIDATION.md`.

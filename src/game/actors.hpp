@@ -1,5 +1,7 @@
 #pragma once
 
+#include "game/actor_kind.hpp"
+#include "game/score.hpp"
 #include "game/types.hpp"
 
 #include <array>
@@ -14,7 +16,7 @@ struct Entity;
 
 struct ScoreFloaty {
     bool active{};
-    std::uint8_t control{};
+    ScoreKind score{ScoreKind::none};
     std::uint8_t ttl{};
     std::uint8_t movement_phase{};
     // Original stores X in the cartridge's virtual stream. Expanded stores a
@@ -28,8 +30,8 @@ struct CombatState {
     std::uint8_t stomp_chain{};
     std::array<ScoreFloaty, 4> score_floaties{};
     std::size_t next_score_floaty{};
-    std::uint32_t pending_score{};
-    std::uint8_t pending_score_control{};
+    std::uint32_t pending_points{};
+    ScoreKind pending_score{ScoreKind::none};
     Vec2i pending_score_position;
 };
 
@@ -49,8 +51,8 @@ void step_actors(GameState& game);
 ActorContacts resolve_actor_contacts(GameState& game, bool defer_player_death = false);
 void step_actors_after_contacts(GameState& game, bool settle_support = true);
 void settle_player_on_actor(GameState& game, bool include_moved_actors = true);
-void spawn_block_actor(GameState& game, std::uint8_t actor, Vec2i position);
-void spawn_score_floaty(GameState& game, std::uint8_t control, Vec2i position);
+void spawn_block_actor(GameState& game, ActorKind actor, Vec2i position);
+void spawn_score_floaty(GameState& game, ScoreKind score, Vec2i position);
 void step_score_floaties(GameState& game);
 void apply_pending_actor_award(GameState& game);
 void explode_all_actors(GameState& game);

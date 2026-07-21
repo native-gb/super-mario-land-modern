@@ -32,6 +32,7 @@ void append_replay_input(Replay& replay, const StepInput& input);
 void stop_replay(Replay& replay);
 bool rewind_replay(Replay& replay, GameState& game, const ReplayIdentity& expected);
 std::optional<StepInput> next_replay_input(Replay& replay);
+std::optional<StepInput> next_step_input(Replay& replay, ButtonBuffer& live_input);
 void clear_replay(Replay& replay);
 
 } // namespace sml

@@ -21,7 +21,8 @@ struct Director {
     std::uint8_t selected_music{};
     GamePhase previous_phase{GamePhase::boot};
     BonusStage previous_bonus{BonusStage::none};
-    std::uint8_t previous_bonus_prize{};
+    BonusAwardStage previous_bonus_award{BonusAwardStage::none};
+    std::uint8_t previous_flower_animation_step{};
     EndingStage previous_ending{EndingStage::none};
     std::uint8_t previous_lives{};
     bool previous_polyphonic{};

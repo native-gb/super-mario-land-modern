@@ -1,3 +1,4 @@
+#include "actor_fixtures.hpp"
 #include "game/encounter.hpp"
 #include "game/state.hpp"
 
@@ -56,52 +57,51 @@ sml::GameResources boss_resources(std::uint8_t health = 0) {
     sml::LevelResource level = vehicle_level(11);
     level.spawns.push_back({
         .id = {11, 0},
-        .actor = 0x60,
+        .actor = sml::ActorKind::tatanga,
         .progress = 0,
         .position = {44, 140},
     });
     resources.levels.push_back(std::move(level));
     resources.actors.resize(0x62);
     for (std::size_t index = 0; index < resources.actors.size(); ++index)
-        resources.actors[index].id = static_cast<std::uint8_t>(index);
-    resources.actors[0x60] = {
+        resources.actors[index].kind = sml::actor_kind(static_cast<std::uint8_t>(index));
+    resources.actors[0x60] = actor_fixture::actor({
         .id = 0x60,
         .dimensions = 0x24,
         .health = health,
         .hit_replacements = {0, 0, 0, 0, 0x61},
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0xFF}},
-    };
-    resources.actors[0x61] = {
+    });
+    resources.actors[0x61] = actor_fixture::actor({
         .id = 0x61,
         .dimensions = 0x24,
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0xFF}},
-    };
+    });
     return resources;
 }
 
 sml::GameResources contact_resources() {
     sml::GameResources resources;
     resources.levels.push_back(vehicle_level(5));
-    resources.actors.push_back({
+    resources.actors.push_back(actor_fixture::actor({
         .id = 0,
         .dimensions = 0x11,
         .health = 0x40,
         .hit_replacements = {0, 0, 0xFF, 0, 0},
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0xFF}},
-    });
+    }));
     return resources;
 }
 
 void install_contact(sml::GameState& game) {
     sml::Entity entity;
     entity.id = {0x8000'0000U};
-    entity.actor = 0;
-    entity.authored_actor = 0;
+    entity.actor = sml::ActorKind::chibibo;
+    entity.authored_actor = sml::ActorKind::chibibo;
     entity.lifecycle = sml::EntityLifecycle::active;
     entity.authored_position = {40, 112};
     entity.position = {40, 112};
-    entity.health = 0x40;
-    entity.dimensions = 0x11;
+    sml::initialize_entity(entity, game.resources.actors);
     game.entities.entities.push_back(entity);
 }
 
@@ -109,29 +109,29 @@ sml::GameResources projectile_target_resources(std::uint8_t replacement) {
     sml::GameResources resources;
     resources.levels.push_back(vehicle_level(5));
     resources.actors.resize(2);
-    resources.actors[0] = {
+    resources.actors[0] = actor_fixture::actor({
         .id = 0,
         .dimensions = 0x14,
         .hit_replacements = {0, 0, 0, 0, replacement},
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0xFF}},
-    };
-    resources.actors[1] = {
+    });
+    resources.actors[1] = actor_fixture::actor({
         .id = 1,
         .dimensions = 0x14,
         .commands = {{.type = sml::ActorCommandType::wait, .value = 0xFF}},
-    };
+    });
     return resources;
 }
 
 void install_projectile_target(sml::GameState& game) {
     sml::Entity entity;
     entity.id = {0x8000'0000U};
-    entity.actor = 0;
-    entity.authored_actor = 0;
+    entity.actor = sml::ActorKind::chibibo;
+    entity.authored_actor = sml::ActorKind::chibibo;
     entity.lifecycle = sml::EntityLifecycle::active;
     entity.authored_position = {44, 140};
     entity.position = entity.authored_position;
-    entity.dimensions = 0x14;
+    sml::initialize_entity(entity, game.resources.actors);
     game.entities.entities.push_back(entity);
 }
 
@@ -278,7 +278,7 @@ int main() {
     expect(sml::start_level(firing_left, 5));
     const int firing_anchor = firing_left.player.position.x + 16;
     sml::step_game(firing_left, {.held = {.left = true, .jump = true}, .pressed = {.jump = true}});
-    expect(first_shot(firing_left).status == 0x0A &&
+    expect(first_shot(firing_left).facing_left &&
            first_shot(firing_left).screen_x == firing_anchor - 10 &&
            first_shot(firing_left).y == firing_left.player.position.y + 20);
 
@@ -299,7 +299,8 @@ int main() {
     sml::start_game(block, vehicle_resources());
     expect(sml::start_level(block, 5));
     block.world.blocks.push_back({
-        .authored = {.column = 6, .row = 13, .tile = 0x80, .content = 0x28},
+        .authored =
+            {.column = 6, .row = 13, .tile = 0x80, .content = actor_fixture::block_content(0x28)},
     });
     expect(sml::set_tile(block.world, 6, 13, 0x80));
     sml::step_game(block, {.held = {.jump = true}, .pressed = {.jump = true}});
@@ -307,7 +308,8 @@ int main() {
     sml::step_game(block);
     expect(active_shots(block) == 0 && sml::tile_at(block.world, 6, 13) == 0x2C &&
            !block.pending_block_break.has_value() && block.item_effects.block_fragments[0].active &&
-           block.power_up.active && block.power_up.content == 0x28 && block.session.score == 50);
+           block.power_up.active && block.power_up.source == sml::ActorKind::mushroom_emerging &&
+           block.session.score == 50);
 
     // A zero projectile replacement is true immunity: the actor, shot, score,
     // and stomp-chain bookkeeping all remain untouched.
@@ -318,9 +320,9 @@ int main() {
     sml::step_game(immune, {.held = {.jump = true}, .pressed = {.jump = true}});
     sml::step_game(immune, {.held = {.jump = true}, .pressed = {}});
     expect(immune.entities.entities.back().lifecycle == sml::EntityLifecycle::active &&
-           immune.entities.entities.back().actor == 0 && active_shots(immune) == 1 &&
-           immune.session.score == 0 && immune.combat.stomp_chain == 0 &&
-           immune.combat.stomp_chain_timer == 0);
+           immune.entities.entities.back().actor == sml::ActorKind::chibibo &&
+           active_shots(immune) == 1 && immune.session.score == 0 &&
+           immune.combat.stomp_chain == 0 && immune.combat.stomp_chain_timer == 0);
 
     // Vehicle kills always use the actor's base health score. They transform
     // through hit slot four without entering the ordinary stomp chain.
@@ -330,9 +332,9 @@ int main() {
     install_projectile_target(base_score);
     sml::step_game(base_score, {.held = {.jump = true}, .pressed = {.jump = true}});
     sml::step_game(base_score, {.held = {.jump = true}, .pressed = {}});
-    expect(base_score.entities.entities.back().actor == 1 && base_score.session.score == 100 &&
-           base_score.combat.stomp_chain == 0 && base_score.combat.stomp_chain_timer == 0 &&
-           active_shots(base_score) == 0);
+    expect(base_score.entities.entities.back().actor == sml::ActorKind::chibibo_stomped &&
+           base_score.session.score == 100 && base_score.combat.stomp_chain == 0 &&
+           base_score.combat.stomp_chain_timer == 0 && active_shots(base_score) == 0);
 
     // Generic solid terrain consumes a shot without mutating the tile or
     // producing a block reward.
@@ -447,8 +449,8 @@ int main() {
     expect(sml::start_level(boss_hit, 11));
     sml::step_game(boss_hit, {.held = {.jump = true}, .pressed = {.jump = true}});
     sml::step_game(boss_hit, {.held = {.jump = true}, .pressed = {}});
-    expect(boss_hit.entities.entities.front().actor == 0x60 &&
-           boss_hit.entities.entities.front().health == 0x40 && boss_hit.session.score == 0 &&
+    expect(boss_hit.entities.entities.front().actor == sml::ActorKind::tatanga &&
+           boss_hit.entities.entities.front().health == 0 && boss_hit.session.score == 0 &&
            has_event(boss_hit, sml::EventType::vehicle_boss_hit) &&
            has_event(boss_hit, sml::EventType::boss_hit));
 

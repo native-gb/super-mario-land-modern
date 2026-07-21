@@ -208,8 +208,8 @@ void behavior_presets_do_not_change_infinite_lives() {
 int main() {
     const sml::settings::Settings defaults = sml::settings::original_settings();
     assert(defaults.rules.view == sml::ViewLayout::expanded_follow &&
-           defaults.rules.zoom == sml::default_expanded_zoom &&
-           !defaults.fullscreen && defaults.renderer == sml::video::RenderBackend::gpu_atlas &&
+           defaults.rules.zoom == sml::default_expanded_zoom && !defaults.fullscreen &&
+           defaults.renderer == sml::video::RenderBackend::gpu_atlas &&
            defaults.motion_interpolation && defaults.render_rate_limit == 240 && defaults.vsync &&
            defaults.suspend_when_inactive &&
            defaults.rules.camera_follow == sml::CameraFollow::centered &&

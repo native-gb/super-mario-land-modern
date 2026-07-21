@@ -56,10 +56,13 @@ struct Territory {
 };
 
 struct Entity {
+    // Stable authored identity and current actor form.
     EntityId id;
     SpawnId spawn;
-    std::uint8_t actor{};
-    std::uint8_t authored_actor{};
+    ActorKind actor{ActorKind::chibibo};
+    ActorKind authored_actor{ActorKind::chibibo};
+
+    // World-policy lifecycle, entrance, and patrol envelope.
     EntityLifecycle lifecycle{EntityLifecycle::waiting};
     EntrancePolicy entrance{EntrancePolicy::already_present};
     ExpandedLifetime expanded_lifetime{ExpandedLifetime::authored_persistent};
@@ -70,19 +73,28 @@ struct Entity {
     int trigger_x{};
     int activation_before{24};
     std::uint8_t progress{};
+
+    // Decoded collision and combat traits.
     int health{};
-    std::uint8_t flags{};
-    std::uint8_t dimensions{};
-    std::uint8_t speed{};
-    std::uint8_t orientation{};
-    std::uint8_t sprite{};
+    ScoreKind reward{ScoreKind::none};
+    ActorMovementRules movement;
+    ActorBounds bounds;
+
+    // Live actor-program motion and presentation state.
+    Vec2i speed;
+    bool moving_right{};
+    bool moving_down{};
+    ActorFrameId frame;
     std::size_t command{};
     std::uint8_t duration{};
-    std::uint8_t subcounter{};
+    std::uint8_t motion_phase{};
+    std::uint8_t motion_interval{};
     std::uint8_t jump_patrol_step{};
     std::uint8_t behavior_timer{};
     std::uint16_t entrance_ticks{};
     std::uint16_t lifetime_ticks{};
+
+    // Runtime ownership and one-step interaction flags.
     std::optional<std::size_t> original_slot;
     std::optional<EntityId> parent;
     bool expert_only{};
@@ -100,10 +112,14 @@ struct OriginalEntityState {
 };
 
 struct EntityWorld {
+    // Authored records occupy the stable prefix; dynamic children reuse only
+    // completed records beyond it.
     std::vector<Entity> entities;
     std::size_t authored_count{};
+
+    // Original streaming cursor/slots are inert under persistent policy.
     OriginalEntityState original;
-    std::uint32_t next_dynamic_id{0x8000'0000U};
+    std::uint32_t next_dynamic_id{2'147'483'648U};
 };
 
 struct ActorPolicy {
@@ -115,7 +131,7 @@ struct ActorPolicy {
     int activation_before{192};
 };
 
-ActorPolicy actor_policy(std::uint8_t actor);
+ActorPolicy actor_policy(ActorKind actor);
 void initialize_entity(Entity& entity, const std::vector<ActorResource>& actors,
                        bool preview = false);
 void seed_entities(EntityWorld& world, const LevelResource& level,

@@ -1,5 +1,9 @@
 #pragma once
 
+#include "game/actor_kind.hpp"
+#include "game/audio_cues.hpp"
+#include "game/bonus_prize.hpp"
+#include "game/score.hpp"
 #include "game/types.hpp"
 
 #include <cstdint>
@@ -63,7 +67,38 @@ struct GameEvent {
     EventType type{};
     EntityId entity{};
     int value{};
+    ActorKind actor{ActorKind::chibibo};
+    ScoreKind score{ScoreKind::none};
+    NoiseCueId noise_cue{};
+    PulseCueId pulse_cue{};
+    MusicCueId music_cue{};
+    EndingEffect ending_effect{EndingEffect::explosion};
+    BonusPrize bonus_prize{BonusPrize::none};
 };
+
+inline GameEvent actor_event(EventType type, EntityId entity, ActorKind actor) {
+    return {.type = type, .entity = entity, .actor = actor};
+}
+
+inline GameEvent score_event(EventType type, EntityId entity, ScoreKind score) {
+    return {.type = type, .entity = entity, .score = score};
+}
+
+inline GameEvent noise_request(EntityId entity, NoiseCueId cue) {
+    return {.type = EventType::actor_noise_requested, .entity = entity, .noise_cue = cue};
+}
+
+inline GameEvent pulse_request(EntityId entity, PulseCueId cue) {
+    return {.type = EventType::actor_pulse_requested, .entity = entity, .pulse_cue = cue};
+}
+
+inline GameEvent music_request(EntityId entity, MusicCueId cue) {
+    return {.type = EventType::actor_music_requested, .entity = entity, .music_cue = cue};
+}
+
+inline GameEvent ending_effect_request(EndingEffect effect) {
+    return {.type = EventType::ending_effect_requested, .ending_effect = effect};
+}
 
 struct GameEvents {
     std::vector<GameEvent> items;

@@ -175,16 +175,30 @@ std::uint8_t player_sprite(const GameState& game) {
         return 0x10;
     if (game.vehicle.mode == VehicleMode::marine_pop)
         return 0x0A;
-    const std::uint8_t group = game.player.form == PlayerForm::small ? 0 : 0x10;
-    return static_cast<std::uint8_t>(group + (game.player.animation & 0x0FU));
+    const auto pose = [](PlayerPose value) -> std::uint8_t {
+        switch (value) {
+        case PlayerPose::standing: return 0;
+        case PlayerPose::walk_one: return 1;
+        case PlayerPose::walk_two: return 2;
+        case PlayerPose::walk_three: return 3;
+        case PlayerPose::jumping: return 4;
+        case PlayerPose::skidding: return 5;
+        case PlayerPose::crouching: return 8;
+        }
+        return 0;
+    };
+    const std::uint8_t group = game.player.body == PlayerBody::large ? 0x10 : 0;
+    return static_cast<std::uint8_t>(group + pose(game.player.pose));
 }
 
 void draw_objects(RenderFrame& frame, const GameState& game, const content::Catalog& catalog,
                   Vec2i origin) {
     const EndingState& ending = game.ending;
     for (const EndingCloud& cloud : ending.clouds) {
-        if (cloud.sprite != 0)
-            object(frame, catalog, cloud.sprite, origin.x + cloud.x, origin.y + cloud.y);
+        if (cloud.kind == EndingCloudKind::none)
+            continue;
+        const std::uint8_t sprite = cloud.kind == EndingCloudKind::large ? 0x2A : 0x29;
+        object(frame, catalog, sprite, origin.x + cloud.x, origin.y + cloud.y);
     }
     if (ending.player_visible) {
         object(frame, catalog, player_sprite(game), origin.x + ending.player_x,

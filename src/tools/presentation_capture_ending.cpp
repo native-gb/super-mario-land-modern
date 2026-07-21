@@ -138,20 +138,29 @@ GameResources final_resources(const content::Catalog& catalog) {
         column.tiles.fill(0x2C);
     resources.levels = {std::move(level)};
 
-    resources.actors[0x60] = {
-        .id = 0x60,
-        .dimensions = 0x24,
-        .health = 0,
-        .hit_replacements = {{0, 0, 0, 0, 0x4F}},
-        .preview_sprite = 0x60,
-        .commands = {{.type = ActorCommandType::wait, .value = 0xFF}},
+    ActorResource& tatanga = resources.actors[actor_index(ActorKind::tatanga)];
+    tatanga.kind = ActorKind::tatanga;
+    tatanga.bounds = {.width = 16, .height = 32, .movement_height = 32, .aim_offset = 8};
+    tatanga.hit_points = 0;
+    tatanga.reward = ScoreKind::points_100;
+    tatanga.hit_responses = {};
+    tatanga.hit_responses[static_cast<std::size_t>(ActorHit::vehicle_or_star)] = {
+        .kind = HitResponseKind::transform,
+        .actor = ActorKind::defeated_boss,
     };
-    resources.actors[0x4F] = {
-        .id = 0x4F,
-        .dimensions = 0x24,
-        .preview_sprite = 0x4F,
-        .commands = {{.type = ActorCommandType::wait, .value = 0xFF}},
-    };
+    tatanga.preview_frame = {actor_id(ActorKind::tatanga)};
+    tatanga.commands = {};
+    ActorCommand wait;
+    wait.type = ActorCommandType::wait;
+    wait.wait_ticks = 0xFF;
+    tatanga.commands.push_back(wait);
+
+    ActorResource& defeated = resources.actors[actor_index(ActorKind::defeated_boss)];
+    defeated.kind = ActorKind::defeated_boss;
+    defeated.bounds = {.width = 16, .height = 32, .movement_height = 32, .aim_offset = 8};
+    defeated.reward = ScoreKind::points_100;
+    defeated.preview_frame = {actor_id(ActorKind::defeated_boss)};
+    defeated.commands = {wait};
     return resources;
 }
 
@@ -168,8 +177,8 @@ bool capture_final_ending(const content::Catalog& catalog, const std::filesystem
 
     Entity boss;
     boss.id = {0x8000'0060U};
-    boss.actor = 0x60;
-    boss.authored_actor = 0x60;
+    boss.actor = ActorKind::tatanga;
+    boss.authored_actor = ActorKind::tatanga;
     boss.authored_position = {44, 140};
     boss.position = boss.authored_position;
     initialize_entity(boss, game.resources.actors);

@@ -180,7 +180,7 @@ int main() {
         saw_greeting = saw_greeting || final.ending.stage == sml::EndingStage::daisy_greeting;
         saw_takeoff = saw_takeoff || final.ending.stage == sml::EndingStage::takeoff;
         saw_credits = saw_credits || final.ending.stage == sml::EndingStage::credits_hold;
-        if (final.ending.clouds.front().sprite != 0) {
+        if (final.ending.clouds.front().kind != sml::EndingCloudKind::none) {
             if (first_cloud_x < 0)
                 first_cloud_x = final.ending.clouds.front().x;
             else

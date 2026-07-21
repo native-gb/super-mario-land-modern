@@ -9,14 +9,14 @@
 namespace sml {
 namespace {
 
-bool is_boss(std::uint8_t actor) {
-    constexpr std::array<std::uint8_t, 6> bosses{{
-        0x08,
-        0x1A,
-        0x32,
-        0x60,
-        0x61,
-        0x62,
+bool is_boss(ActorKind actor) {
+    constexpr std::array<ActorKind, 6> bosses{{
+        ActorKind::king_totomesu,
+        ActorKind::dragonzamasu,
+        ActorKind::hiyoihoi,
+        ActorKind::tatanga,
+        ActorKind::biokinton,
+        ActorKind::tatanga_positioning,
     }};
     return std::ranges::find(bosses, actor) != bosses.end();
 }

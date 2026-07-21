@@ -16,7 +16,7 @@ enum class VehicleMode : std::uint8_t { none, marine_pop, sky_pop };
 
 struct VehicleProjectile {
     bool active{};
-    std::uint8_t status{};
+    bool facing_left{};
     int screen_x{};
     int y{};
 };

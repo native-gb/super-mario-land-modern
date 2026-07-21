@@ -50,9 +50,13 @@ int main() {
     moving_entity.position = {10, 20};
     moving_entity.carrying_player = true;
     moving.entities.entities.push_back(moving_entity);
-    moving.power_up = {.active = true, .actor = 2, .world_x = 20, .y = 30};
-    moving.projectiles.superballs[0] = {.active = true, .status = 9, .world_x = 30, .y = 40};
-    moving.vehicle.projectiles[0] = {.active = true, .status = 9, .screen_x = 5, .y = 50};
+    moving.power_up = {.active = true,
+                       .kind = sml::ActorKind::pakkun_flower,
+                       .speed = {},
+                       .movement = {},
+                       .position = {20, 30}};
+    moving.projectiles.superballs[0] = {.active = true, .moving_right = true, .position = {30, 40}};
+    moving.vehicle.projectiles[0] = {.active = true, .screen_x = 5, .y = 50};
     sml::video::MotionHistory history;
     sml::video::capture_motion(history, moving);
     ++moving.tick;
@@ -61,10 +65,8 @@ int main() {
     moving.camera.y = 8.0F;
     moving.camera.stream_x = 4.0F;
     moving.entities.entities[0].position = {14, 28};
-    moving.power_up.world_x = 24;
-    moving.power_up.y = 34;
-    moving.projectiles.superballs[0].world_x = 38;
-    moving.projectiles.superballs[0].y = 48;
+    moving.power_up.position = {24, 34};
+    moving.projectiles.superballs[0].position = {38, 48};
     moving.vehicle.projectiles[0].screen_x = 9;
     moving.vehicle.projectiles[0].y = 58;
     sml::video::MotionView quarter = sml::video::motion_view(history, moving, 0.25F);
@@ -99,18 +101,18 @@ int main() {
     carried.player.position = {300, 64};
     sml::Entity boulder;
     boulder.id = {23};
-    boulder.actor = 0x47;
+    boulder.actor = sml::ActorKind::ganchan;
     boulder.lifecycle = sml::EntityLifecycle::active;
     boulder.position = {260, 80};
-    boulder.speed = 0x01;
-    boulder.orientation = 0x01;
-    boulder.subcounter = 0x02;
+    boulder.speed = {1, 0};
+    boulder.moving_right = true;
+    boulder.motion_interval = 2;
     boulder.carrying_player = true;
     carried.entities.entities.push_back(boulder);
     sml::video::MotionHistory carried_history;
     sml::video::capture_motion(carried_history, carried);
     ++carried.tick;
-    carried.entities.entities[0].subcounter = 0x12;
+    carried.entities.entities[0].motion_phase = 1;
     const sml::video::MotionView carried_quarter =
         sml::video::motion_view(carried_history, carried, 0.5F);
     expect(sml::video::entity_position(carried_quarter, carried.entities.entities[0]).x ==
@@ -121,10 +123,10 @@ int main() {
     carried.rules.camera_follow = sml::CameraFollow::smw_directional;
     carried.camera.x = 240.0F;
     carried.camera.smw_focus_offset_x = -32;
-    carried.entities.entities[0].subcounter = 0x02;
+    carried.entities.entities[0].motion_phase = 0;
     sml::video::capture_motion(carried_history, carried);
     ++carried.tick;
-    carried.entities.entities[0].subcounter = 0x12;
+    carried.entities.entities[0].motion_phase = 1;
     const sml::video::MotionView smw_carried_quarter =
         sml::video::motion_view(carried_history, carried, 0.5F);
     expect(sml::video::camera_x(smw_carried_quarter) == 240.25F);
@@ -134,7 +136,7 @@ int main() {
     sml::video::capture_motion(carried_history, carried);
     ++carried.tick;
     carried.entities.entities[0].position.x = 261;
-    carried.entities.entities[0].subcounter = 0x02;
+    carried.entities.entities[0].motion_phase = 0;
     carried.player.position.x = 301;
     carried.camera.x = 101.0F;
     const sml::video::MotionView carried_arrival =
@@ -348,7 +350,8 @@ int main() {
     bonus.phase = sml::GamePhase::level_complete;
     bonus.completion.stage = sml::CompletionStage::bonus;
     bonus.bonus.stage = sml::BonusStage::waiting;
-    bonus.bonus.prizes = {{1, 2, 0xE5, 3}};
+    bonus.bonus.prizes = {{sml::BonusPrize::one_life, sml::BonusPrize::two_lives,
+                           sml::BonusPrize::flower, sml::BonusPrize::three_lives}};
     bonus.bonus.player_x = 0x10;
     bonus.bonus.player_y = 0x38;
     bonus.bonus.ladder_status = 1;
@@ -472,7 +475,7 @@ int main() {
     stale.id = {0x1234U};
     stale.lifecycle = sml::EntityLifecycle::completed;
     stale.position = {40, 80};
-    stale.sprite = 0;
+    stale.frame = {};
     stale.visible = true;
     terminal.entities.entities.push_back(stale);
     const sml::video::RenderFrame terminal_frame = sml::video::compose_frame(terminal, catalog);
@@ -487,11 +490,12 @@ int main() {
     expect(sml::start_level(power_up, 0));
     power_up.power_up = {
         .active = true,
-        .actor = 0x28,
-        .orientation = 1,
-        .sprite = 0x16,
-        .world_x = 80,
-        .y = 72,
+        .kind = sml::ActorKind::mushroom_emerging,
+        .speed = {},
+        .moving_right = true,
+        .frame = sml::PowerUpFrame::mushroom,
+        .movement = {},
+        .position = {80, 72},
     };
     const sml::content::Metasprite& mushroom = catalog.graphics.enemy_sprites[0x16].right;
     expect(!mushroom.parts.empty());
@@ -502,8 +506,8 @@ int main() {
                tile.y == static_cast<float>(56 + part.y);
     }));
 
-    power_up.power_up.actor = 0x34;
-    power_up.power_up.sprite = 0x19;
+    power_up.power_up.kind = sml::ActorKind::star;
+    power_up.power_up.frame = sml::PowerUpFrame::star;
     const sml::content::Metasprite& star = catalog.graphics.enemy_sprites[0x19].right;
     expect(!star.parts.empty());
     const sml::video::RenderFrame star_frame = sml::video::compose_frame(power_up, catalog);
@@ -544,9 +548,19 @@ int main() {
     effects.phase = sml::GamePhase::player_dying;
     effects.player.position.x = 40;
     effects.combat.score_floaties[0] = {
-        .active = true, .control = 0x10, .ttl = 0x20, .movement_phase = 0, .position = {80, 60}};
+        .active = true,
+        .score = sml::ScoreKind::points_1000,
+        .ttl = 0x20,
+        .movement_phase = 0,
+        .position = {80, 60},
+    };
     effects.item_effects.block_fragments[0] = {
-        .active = true, .status = 1, .curve = 7, .position = {96, 72}, .moving_left = true};
+        .active = true,
+        .phase = sml::BlockFragmentPhase::rising,
+        .trajectory_step = 7,
+        .position = {96, 72},
+        .moving_left = true,
+    };
     const sml::video::RenderFrame effects_frame = sml::video::compose_frame(effects, catalog);
     expect(std::ranges::any_of(effects_frame.tiles, [](const sml::video::DrawTile& tile) {
         return tile.tile == 0x59 && tile.x == 72.0F && tile.y == 60.0F;
@@ -571,7 +585,7 @@ int main() {
     // renderer shortcut cannot make only some phases appear frozen.
     constexpr std::array<std::uint8_t, 4> coin_tiles{{0xF7, 0xF8, 0xF7, 0xF6}};
     std::array<std::vector<std::uint8_t>, 4> coin_pixels;
-    effects.combat.score_floaties[0].control = 0xC0;
+    effects.combat.score_floaties[0].score = sml::ScoreKind::coin;
     for (std::size_t phase = 0; phase < coin_tiles.size(); ++phase) {
         effects.combat.score_floaties[0].movement_phase = static_cast<std::uint8_t>(phase);
         const sml::video::RenderFrame coin_frame = sml::video::compose_frame(effects, catalog);
@@ -597,7 +611,7 @@ int main() {
     expect(sml::start_level(scrolling_score, 0));
     scrolling_score.camera.stream_x = 8.0F;
     scrolling_score.camera.x = 8.0F;
-    sml::spawn_score_floaty(scrolling_score, 0x10, {80, 60});
+    sml::spawn_score_floaty(scrolling_score, sml::ScoreKind::points_1000, {80, 60});
     scrolling_score.camera.stream_x = 10.0F;
     scrolling_score.camera.x = 10.0F;
     const sml::video::RenderFrame scrolling_score_frame =
@@ -616,7 +630,7 @@ int main() {
     expect(sml::start_level(persistent_score, 0));
     persistent_score.camera.stream_x = 8.0F;
     persistent_score.camera.x = 0.0F;
-    sml::spawn_score_floaty(persistent_score, 0x10, {80, 60});
+    sml::spawn_score_floaty(persistent_score, sml::ScoreKind::points_1000, {80, 60});
     persistent_score.camera.stream_x = 40.0F;
     const sml::video::RenderFrame persistent_score_frame =
         sml::video::compose_frame(persistent_score, catalog);
@@ -631,7 +645,8 @@ int main() {
     player_frames.phase = sml::GamePhase::playing;
     player_frames.player.power_transition = sml::PowerTransition::growing;
     player_frames.player.power_transition_ticks = 0x4C;
-    player_frames.player.animation = 0x10;
+    player_frames.player.body = sml::PlayerBody::large;
+    player_frames.player.pose = sml::PlayerPose::standing;
     const sml::video::RenderFrame growing_frame = sml::video::compose_frame(player_frames, catalog);
     const sml::content::SpritePart& large_idle =
         catalog.graphics.player_sprites[0x10].right.parts.front();
@@ -652,9 +667,9 @@ int main() {
     // lower metasprite in both CPU and GPU render paths.
     sml::Entity pipe_actor;
     pipe_actor.id = {900};
-    pipe_actor.actor = 0x02;
+    pipe_actor.actor = sml::ActorKind::pakkun_flower;
     pipe_actor.lifecycle = sml::EntityLifecycle::active;
-    pipe_actor.sprite = 0x04;
+    pipe_actor.frame = {0x04};
     pipe_actor.position = {40, 112};
     pipe_actor.visible = true;
     player_frames.entities.entities.push_back(pipe_actor);
@@ -662,7 +677,7 @@ int main() {
     expect(std::ranges::any_of(plant_frame.tiles, [&pipe_actor](const sml::video::DrawTile& tile) {
         return tile.entity == pipe_actor.id && tile.behind_background && tile.behind_terrain;
     }));
-    player_frames.entities.entities[0].actor = 0x3F;
+    player_frames.entities.entities[0].actor = sml::ActorKind::gao_or_nyololin;
     const sml::video::RenderFrame shooter_frame = sml::video::compose_frame(player_frames, catalog);
     expect(
         std::ranges::any_of(shooter_frame.tiles, [&pipe_actor](const sml::video::DrawTile& tile) {
@@ -673,7 +688,8 @@ int main() {
     player_frames.pipe.transition = sml::PipeTransition::none;
     player_frames.player.power_transition = sml::PowerTransition::none;
     player_frames.player.form = sml::PlayerForm::small;
-    player_frames.player.animation = 3;
+    player_frames.player.body = sml::PlayerBody::small;
+    player_frames.player.pose = sml::PlayerPose::walk_three;
     player_frames.tick += 97;
     const sml::content::SpritePart& third_walk =
         catalog.graphics.player_sprites[3].right.parts.front();
@@ -687,9 +703,9 @@ int main() {
     // is legible in wide vehicle stages; their position remains world-space.
     sml::Entity hostile_round;
     hostile_round.id = {901};
-    hostile_round.actor = 0x23;
+    hostile_round.actor = sml::ActorKind::fireball;
     hostile_round.lifecycle = sml::EntityLifecycle::active;
-    hostile_round.sprite = 0x45;
+    hostile_round.frame = {0x45};
     hostile_round.position = player_frames.player.position;
     hostile_round.visible = true;
     player_frames.entities.entities.push_back(hostile_round);

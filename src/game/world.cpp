@@ -3,6 +3,39 @@
 #include <algorithm>
 
 namespace sml {
+namespace {
+
+bool semisolid(std::uint8_t world, std::uint8_t tile) {
+    switch (world) {
+    case 1: return tile == 0x68 || tile == 0x69 || tile == 0x6A || tile == 0x7C;
+    case 2: return tile == 0x60 || tile == 0x61 || tile == 0x63 || tile == 0x7C;
+    case 3:
+    case 4: return tile == 0x7C;
+    default: return false;
+    }
+}
+
+TerrainRole terrain_role(std::uint8_t world, std::uint8_t tile) {
+    switch (tile) {
+    case 0x5F: return TerrainRole::hidden_block;
+    case 0x70: return TerrainRole::downward_pipe;
+    case 0x77: return TerrainRole::side_pipe;
+    case 0x7F: return TerrainRole::used_block;
+    case 0x80: return TerrainRole::breakable_block;
+    case 0x81: return TerrainRole::question_block;
+    case 0x82: return TerrainRole::reusable_block;
+    case 0x83: return TerrainRole::vehicle_exit;
+    case 0xE1: return TerrainRole::boss_switch;
+    case 0xED: return TerrainRole::spike;
+    case 0xF4: return TerrainRole::coin;
+    default: break;
+    }
+    if (semisolid(world, tile))
+        return TerrainRole::semisolid;
+    return tile >= 0x60 ? TerrainRole::solid : TerrainRole::passable;
+}
+
+} // namespace
 
 void load_world(World& world, const LevelResource& level) {
     world = {};
@@ -36,6 +69,44 @@ std::uint8_t tile_at_pixel(const World& world, Vec2i point) {
                    static_cast<std::size_t>((point.y - level_top) / tile_size));
 }
 
+TerrainRole terrain_at(const World& world, std::size_t column, std::size_t row) {
+    return terrain_role(world.world, tile_at(world, column, row));
+}
+
+TerrainRole terrain_at_pixel(const World& world, Vec2i point) {
+    return terrain_role(world.world, tile_at_pixel(world, point));
+}
+
+bool blocks_player(const World& world, Vec2i point, bool pass_semisolids) {
+    const TerrainRole role = terrain_at_pixel(world, point);
+    if (role == TerrainRole::hidden_block || role == TerrainRole::coin ||
+        role == TerrainRole::passable) {
+        return false;
+    }
+    return !pass_semisolids || role != TerrainRole::semisolid;
+}
+
+bool blocks_actor(const World& world, Vec2i point) {
+    const std::uint8_t tile = tile_at_pixel(world, point);
+    return tile >= 0x5F && tile < 0xF0;
+}
+
+bool blocks_projectile(const World& world, Vec2i point) {
+    return blocks_projectile(terrain_at_pixel(world, point));
+}
+
+bool blocks_projectile(TerrainRole terrain) {
+    return terrain != TerrainRole::passable && terrain != TerrainRole::hidden_block;
+}
+
+bool blocks_vehicle(const World& world, Vec2i point) {
+    return blocks_vehicle(terrain_at_pixel(world, point));
+}
+
+bool blocks_vehicle(TerrainRole terrain) {
+    return terrain != TerrainRole::passable && terrain != TerrainRole::hidden_block;
+}
+
 bool set_tile(World& world, std::size_t column, std::size_t row, std::uint8_t tile) {
     if (column >= world.columns.size() || row >= level_rows)
         return false;
@@ -47,6 +118,12 @@ bool set_tile(World& world, std::size_t column, std::size_t row, std::uint8_t ti
     else
         changed->tile = tile;
     return true;
+}
+
+bool replace_terrain(World& world, std::size_t column, std::size_t row,
+                     TerrainReplacement replacement) {
+    constexpr std::array<std::uint8_t, 3> graphics{{0x2C, 0x7F, 0x82}};
+    return set_tile(world, column, row, graphics[static_cast<std::size_t>(replacement)]);
 }
 
 const BlockState* block_at(const World& world, std::size_t column, std::size_t row) {

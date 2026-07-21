@@ -2,6 +2,7 @@
 
 #include "controls_menu.hpp"
 #include "debug_menu.hpp"
+#include "window.hpp"
 
 #include <imgui.h>
 
@@ -135,6 +136,18 @@ void toggle_tool_layout(DebugUi& ui, ControlsMenu& controls, ToolLayout layout) 
         return;
     }
     apply_tool_layout(ui, controls, layout);
+}
+
+void apply_tool_shortcuts(DebugUi& ui, ControlsMenu& controls, const WindowInput& input) {
+    if (input.toggle_deployed_tools)
+        toggle_tool_layout(ui, controls, ToolLayout::deployed);
+    if (input.toggle_tester_tools)
+        toggle_tool_layout(ui, controls, ToolLayout::tester);
+    if (input.toggle_debug_overlays)
+        ui.overlays_visible = !ui.overlays_visible;
+    if (input.gamepad_changed)
+        refresh_controls_navigation(controls);
+    sync_controls_navigation(controls);
 }
 
 void begin_tool_layout_frame(DebugUi& ui) {

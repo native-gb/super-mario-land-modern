@@ -9,25 +9,26 @@
 namespace sml::ending_detail {
 namespace {
 
-constexpr std::array<int, 6> letter_start_x{{0xCC, 0xD4, 0xDC, 0xEC, 0xF4, 0xFC}};
-constexpr std::array<int, 6> letter_target_x{{0x3C, 0x44, 0x4C, 0x5C, 0x64, 0x6C}};
+constexpr std::array<int, 6> letter_start_x{{204, 212, 220, 236, 244, 252}};
+constexpr std::array<int, 6> letter_target_x{{60, 68, 76, 92, 100, 108}};
 constexpr std::size_t credits_page_count = 11;
+constexpr int scene_floor_y = 126;
 
 void step_clouds(GameState& game) {
     for (EndingCloud& cloud : game.ending.clouds) {
-        if (cloud.sprite == 0)
+        if (cloud.kind == EndingCloudKind::none)
             continue;
-        cloud.x = (cloud.x - 1) & 0xFF;
+        cloud.x = wrap_scene_coordinate(cloud.x - 1);
         if (cloud.x == 1) {
-            cloud.x = 0xFE;
+            cloud.x = 254;
             continue;
         }
-        if (cloud.x != 0xE0)
+        if (cloud.x != 224)
             continue;
         cloud.y =
-            static_cast<int>((game.frame_cadence + static_cast<std::uint64_t>(cloud.y)) & 0x7FU);
-        if (cloud.y < 0x68)
-            cloud.y &= 0x3F;
+            static_cast<int>((game.frame_cadence + static_cast<std::uint64_t>(cloud.y)) % 128U);
+        if (cloud.y < 104)
+            cloud.y %= 64;
         cloud.x = 0;
     }
 }
@@ -36,6 +37,8 @@ void return_to_title(GameState& game) {
     game.session.level = 0;
     game.session.continues = 0;
     game.player.form = PlayerForm::small;
+    game.player.body = PlayerBody::small;
+    game.player.pose = PlayerPose::standing;
     game.player.power_transition = PowerTransition::none;
     game.vehicle = {};
     game.completion = {};
@@ -64,18 +67,18 @@ void step_final_ending(GameState& game, const StepInput& input) {
         if (ending.effect_timer != 0)
             --ending.effect_timer;
         if (ending.effect_timer == 0) {
-            game.events.items.push_back({EventType::ending_effect_requested, {}, 1});
-            ending.effect_timer = 0x20;
+            game.events.items.push_back(ending_effect_request(EndingEffect::explosion));
+            ending.effect_timer = 32;
         }
         if ((ending.timer & 3U) == 0)
             ending.scroll_y = ending.scroll_y == 0 ? 4 : 0;
         if (ending.timer != 0)
             --ending.timer;
-        if (ending.timer >= 0x80 || (ending.timer & 0x1FU) != 0)
+        if (ending.timer >= 128 || (ending.timer & 31U) != 0)
             return;
         ++ending.counter;
         if (ending.counter < 8U) {
-            ending.timer = 0x3F;
+            ending.timer = 63;
             return;
         }
         ending.scroll_y = 0;
@@ -83,8 +86,8 @@ void step_final_ending(GameState& game, const StepInput& input) {
         return;
     case EndingStage::tatanga_walk_off:
         ++ending.player_x;
-        if (ending.player_x >= 0xC0)
-            set_stage(game, EndingStage::hangar_setup, 0x20);
+        if (ending.player_x >= 192)
+            set_stage(game, EndingStage::hangar_setup, 32);
         return;
 
     // The hangar is a presentation-only decoded map. Mario and Daisy retain
@@ -92,19 +95,20 @@ void step_final_ending(GameState& game, const StepInput& input) {
     case EndingStage::hangar_setup:
         ending.scroll_x = 0;
         ending.scroll_y = 0;
-        ending.player_x = 0x38;
-        ending.player_y = 0x7E;
-        ending.daisy_x = 0x78;
-        ending.daisy_y = 0x7E;
+        ending.player_x = 56;
+        ending.player_y = scene_floor_y;
+        ending.daisy_x = 120;
+        ending.daisy_y = scene_floor_y;
         ending.player_visible = true;
         ending.daisy_visible = true;
         ending.plane_visible = false;
         ending.message_characters = 0;
-        game.player.position.x = static_cast<int>(game.camera.stream_x) + 0x28;
-        game.player.position.y = 0x68;
+        game.player.position.x = static_cast<int>(game.camera.stream_x) + 40;
+        game.player.position.y = 104;
         game.player.form = PlayerForm::super;
+        game.player.body = PlayerBody::large;
         game.player.movement = MovementMode::stopped;
-        game.player.animation = 0x10;
+        game.player.pose = PlayerPose::standing;
         game.player.animation_counter = 0;
         game.player.grounded = true;
         set_stage(game, EndingStage::daisy_greeting);
@@ -119,38 +123,38 @@ void step_final_ending(GameState& game, const StepInput& input) {
         (void)reveal_message(game, 16);
         if ((game.frame_cadence & 3U) != 0)
             return;
-        if (ending.daisy_x >= 0x44) {
+        if (ending.daisy_x >= 68) {
             --ending.daisy_x;
             return;
         }
-        ending.heart_x = 0x3A;
-        ending.heart_y = 0x70;
+        ending.heart_x = 58;
+        ending.heart_y = 112;
         set_stage(game, EndingStage::kiss);
         return;
     case EndingStage::kiss:
         if ((game.frame_cadence & 1U) != 0)
             return;
         --ending.heart_y;
-        if (ending.heart_y < 0x20) {
+        if (ending.heart_y < 32) {
             ending.message_characters = 0;
             set_stage(game, EndingStage::quest_message);
             return;
         }
         if (ending.effect_timer == 0) {
             --ending.heart_x;
-            if (ending.heart_x < 0x30)
+            if (ending.heart_x < 48)
                 ending.effect_timer = 1;
         } else {
             ++ending.heart_x;
-            if (ending.heart_x >= 0x50)
+            if (ending.heart_x >= 80)
                 ending.effect_timer = 0;
         }
         return;
     case EndingStage::quest_message:
         if (!reveal_message(game, 20))
             return;
-        ending.plane_x = 0xC0;
-        ending.plane_y = 0x7E;
+        ending.plane_x = 192;
+        ending.plane_y = scene_floor_y;
         ending.plane_visible = true;
         set_stage(game, EndingStage::walk_to_plane);
         return;
@@ -161,11 +165,11 @@ void step_final_ending(GameState& game, const StepInput& input) {
         walk_player_right(game);
         ++ending.daisy_x;
         --ending.plane_x;
-        if (ending.plane_x == 0x50)
+        if (ending.plane_x == 80)
             ending.player_visible = false;
-        if (ending.plane_x == 0x40) {
+        if (ending.plane_x == 64) {
             ending.daisy_visible = false;
-            set_stage(game, EndingStage::prepare_takeoff, 0x40);
+            set_stage(game, EndingStage::prepare_takeoff, 64);
         }
         return;
     case EndingStage::prepare_takeoff:
@@ -180,7 +184,7 @@ void step_final_ending(GameState& game, const StepInput& input) {
         if ((game.frame_cadence & 1U) != 0)
             return;
         --ending.plane_y;
-        if (ending.plane_y == 0x58) {
+        if (ending.plane_y == 88) {
             set_stage(game, EndingStage::hangar_flight);
             ending.counter = 4;
         }
@@ -189,7 +193,7 @@ void step_final_ending(GameState& game, const StepInput& input) {
     // Four full 8-bit scroll wraps carry the plane through the hangar. The
     // final 33 columns clear into the sky and install deterministic clouds.
     case EndingStage::hangar_flight:
-        ending.scroll_x = (ending.scroll_x + 1) & 0xFF;
+        ending.scroll_x = wrap_scene_coordinate(ending.scroll_x + 1);
         if (ending.scroll_x != 0)
             return;
         if (ending.counter != 0)
@@ -197,15 +201,15 @@ void step_final_ending(GameState& game, const StepInput& input) {
         if (ending.counter != 0)
             return;
         set_stage(game, EndingStage::hangar_exit);
-        ending.counter = 0x21;
+        ending.counter = 33;
         ending.clouds = {{
-            {.x = 0xD0, .y = 0x30, .sprite = 0x29},
-            {.x = 0x10, .y = 0x70, .sprite = 0x2A},
-            {.x = 0x70, .y = 0x40, .sprite = 0x29},
+            {.x = 208, .y = 48, .kind = EndingCloudKind::small},
+            {.x = 16, .y = 112, .kind = EndingCloudKind::large},
+            {.x = 112, .y = 64, .kind = EndingCloudKind::small},
         }};
         return;
     case EndingStage::hangar_exit:
-        ending.scroll_x = (ending.scroll_x + 2) & 0xFF;
+        ending.scroll_x = wrap_scene_coordinate(ending.scroll_x + 2);
         if ((ending.scroll_x & 7) != 0)
             return;
         if (ending.counter != 0)
@@ -215,7 +219,7 @@ void step_final_ending(GameState& game, const StepInput& input) {
         ending.scroll_x = 0;
         ending.scroll_y = 0;
         ending.credits_page = 0;
-        set_stage(game, EndingStage::credits_prepare, 0xF0);
+        set_stage(game, EndingStage::credits_prepare, 240);
         return;
 
     // Each of the eleven immutable credit pages enters, holds, and exits on
@@ -231,8 +235,8 @@ void step_final_ending(GameState& game, const StepInput& input) {
         if ((game.frame_cadence & 3U) != 0)
             return;
         ++ending.scroll_y;
-        if (ending.scroll_y == 0x20)
-            set_stage(game, EndingStage::credits_hold, 0x50);
+        if (ending.scroll_y == 32)
+            set_stage(game, EndingStage::credits_hold, 80);
         return;
     case EndingStage::credits_hold:
         if (ending.timer != 0) {
@@ -245,7 +249,7 @@ void step_final_ending(GameState& game, const StepInput& input) {
         if ((game.frame_cadence & 3U) != 0)
             return;
         ++ending.scroll_y;
-        if (ending.scroll_y != 0x50)
+        if (ending.scroll_y != 80)
             return;
         ending.scroll_y = 0;
         if (ending.credits_page + 1U < credits_page_count) {
@@ -260,13 +264,13 @@ void step_final_ending(GameState& game, const StepInput& input) {
     // THE END then converges six letters sequentially before accepting input.
     case EndingStage::plane_leaves:
         ++ending.plane_x;
-        if (ending.plane_x != 0xD0)
+        if (ending.plane_x != 208)
             return;
         ending.plane_visible = false;
         ending.letter_x = letter_start_x;
         ++game.session.wins;
         game.session.expert_mode = true;
-        set_stage(game, EndingStage::the_end, 0x90);
+        set_stage(game, EndingStage::the_end, 144);
         return;
     case EndingStage::the_end:
         if (ending.timer != 0) {

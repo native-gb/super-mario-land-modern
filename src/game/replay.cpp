@@ -49,6 +49,11 @@ std::optional<StepInput> next_replay_input(Replay& replay) {
     return input;
 }
 
+std::optional<StepInput> next_step_input(Replay& replay, ButtonBuffer& live_input) {
+    return replay.playing ? next_replay_input(replay)
+                          : std::optional<StepInput>{consume_buttons(live_input)};
+}
+
 void clear_replay(Replay& replay) {
     replay = {};
 }
