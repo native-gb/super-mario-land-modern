@@ -211,6 +211,9 @@ in order so one presentation correction cannot conceal another.
   readability, and comment-style pass in
   `docs/POST_FUNCTIONALITY_FINISHING_PASS.md`. The public release is the
   behavioral baseline, not evidence that this source-quality gate is complete.
+  - [x] Simplify the desktop entry point into explicit load/initialize,
+    begin-frame, fixed-step, render, persistence, and cleanup paragraphs without
+    introducing an aggregate application owner.
 - [x] Documentation and legal-boundary audit.
 
 ## Distribution and website release

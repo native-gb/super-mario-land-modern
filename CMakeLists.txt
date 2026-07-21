@@ -193,6 +193,7 @@ if(SML_MODERN_BUILD_EXECUTABLE)
         src/debug_layout.cpp
         src/debug_overlay.cpp
         src/frame.cpp
+        src/launch_options.cpp
         src/video/output.cpp
         src/window.cpp
     )
@@ -246,6 +247,11 @@ if(SML_MODERN_BUILD_EXECUTABLE)
         set_tests_properties(sml_modern_output PROPERTIES
             ENVIRONMENT
                 "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy;SDL_RENDER_DRIVER=software")
+
+        add_executable(sml-modern-launch-options-tests tests/launch_options_tests.cpp)
+        target_link_libraries(sml-modern-launch-options-tests PRIVATE sml-modern-host)
+        sml_modern_target_defaults(sml-modern-launch-options-tests)
+        add_test(NAME sml_modern_launch_options COMMAND sml-modern-launch-options-tests)
     endif()
 endif()
 
