@@ -30,7 +30,7 @@ struct CommandLine {
                                 "Super Mario Land (World) (Rev A).gb";
     int width{1280};
     int height{720};
-    float zoom{5.0F};
+    float zoom{sml::default_expanded_zoom};
     sml::BehaviorPreset behavior{sml::BehaviorPreset::original};
     sml::WorldPolicy world{sml::WorldPolicy::original_streaming};
     sml::ViewLayout view{sml::ViewLayout::expanded_follow};
@@ -253,6 +253,8 @@ int main(int argc, char** argv) {
             sml::toggle_tool_layout(debug, controls, sml::ToolLayout::deployed);
         if (window_input.toggle_tester_tools)
             sml::toggle_tool_layout(debug, controls, sml::ToolLayout::tester);
+        if (window_input.toggle_debug_overlays)
+            debug.overlays_visible = !debug.overlays_visible;
         if (window_input.gamepad_changed)
             sml::refresh_controls_navigation(controls);
         sml::sync_controls_navigation(controls);
@@ -270,13 +272,17 @@ int main(int argc, char** argv) {
         sml::sync_controls_navigation(controls);
         if (!running)
             break;
-        if (window_input.zoom_steps != 0 && game.rules.view != sml::ViewLayout::original_frame) {
-            const float zoom =
-                game.rules.zoom + static_cast<float>(window_input.zoom_steps) * 0.25F;
+        const bool tools_own_input = debug.visible || controls.visible;
+        if (tools_own_input)
+            sml::clear_buttons(input.game);
+        if (!tools_own_input && window_input.zoom_steps != 0 &&
+            game.rules.view != sml::ViewLayout::original_frame) {
+            const float step = game.rules.view == sml::ViewLayout::free_debug ? 0.25F : 1.0F;
+            const float zoom = game.rules.zoom + static_cast<float>(window_input.zoom_steps) * step;
             if (sml::valid_zoom(zoom))
                 game.rules.zoom = zoom;
         }
-        if (game.rules.view == sml::ViewLayout::free_debug &&
+        if (!tools_own_input && game.rules.view == sml::ViewLayout::free_debug &&
             (window_input.pan_x != 0.0F || window_input.pan_y != 0.0F)) {
             sml::pan_camera(game.camera, -window_input.pan_x / game.camera.zoom,
                             -window_input.pan_y / game.camera.zoom, sml::world_width(game.world));
@@ -363,6 +369,8 @@ int main(int argc, char** argv) {
             (void)sml::draw_debug_ui(debug, controls, game, settings, content, audio, replay,
                                      render.layout, output.active_backend);
             sml::draw_controls(controls, runtime, settings, debug);
+            if (debug.overlays_visible)
+                sml::draw_debug_overlays(debug.overlays, game, render.layout);
             if (settings.vsync != applied_vsync) {
                 applied_vsync = settings.vsync;
                 (void)SDL_SetRenderVSync(host_frame.renderer, applied_vsync ? 1 : 0);

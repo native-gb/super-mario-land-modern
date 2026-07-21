@@ -8,6 +8,8 @@ enum class ViewLayout { original_frame, expanded_follow, fullscreen, free_debug 
 enum class CameraFollow { centered, forward_biased, smw_directional };
 enum class BacktrackingPolicy { allowed, forward_lock };
 
+inline constexpr float default_expanded_zoom = 5.0F;
+
 struct Enhancements {
     bool airborne_reversal{};
     bool airborne_run_acceleration{};
@@ -40,7 +42,7 @@ struct GameRules {
     bool infinite_lives{};
     // Five native pixels per source pixel fills a 720-pixel-tall window while
     // leaving a useful widescreen margin around the original 160-pixel view.
-    float zoom{5.0F};
+    float zoom{default_expanded_zoom};
 
     bool operator==(const GameRules&) const = default;
 };

@@ -90,7 +90,8 @@ WindowInput poll_window_events(GubsyRuntime& runtime, const GubsyFrame& frame, b
     WindowInput input;
     input.active = active;
     const auto process = [&](SDL_Event& event) {
-        imgui_process_event(event);
+        // Gubsy owns SDL event fan-out and forwards each event to ImGui once.
+        // Submitting it here as well duplicates mouse button transitions.
         gubsy_process_sdl_event(runtime, event);
         if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST || event.type == SDL_EVENT_WINDOW_MINIMIZED ||
             event.type == SDL_EVENT_WINDOW_HIDDEN) {
@@ -120,6 +121,8 @@ WindowInput poll_window_events(GubsyRuntime& runtime, const GubsyFrame& frame, b
             input.toggle_deployed_tools = true;
         } else if (event.key.key == SDLK_F2) {
             input.toggle_tester_tools = true;
+        } else if (event.key.key == SDLK_F3) {
+            input.toggle_debug_overlays = true;
         } else if (event.key.key == SDLK_F11 && frame.window != nullptr) {
             const bool fullscreen = (SDL_GetWindowFlags(frame.window) & SDL_WINDOW_FULLSCREEN) != 0;
             (void)SDL_SetWindowFullscreen(frame.window, !fullscreen);

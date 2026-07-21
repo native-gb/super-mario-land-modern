@@ -326,9 +326,22 @@ void draw_entities(RenderFrame& frame, const GameState& game, const content::Cat
 void draw_game_windows(RenderFrame& frame, const GameState& game, const content::Catalog& catalog) {
     if (game.phase == GamePhase::game_over) {
         // The original window rises over successively blanked rows. Keep the
-        // one-row decoded text layout separate from the procedural wipe.
-        for (int y = game.game_over.window_y; y < original_view_height; y += tile_size) {
-            for (int x = 0; x < original_view_width; x += tile_size) {
+        // one-row decoded text layout separate from the procedural wipe. An
+        // expanded viewport extends the wipe across the screen and centers
+        // the authored 20-column message instead of pinning both to the left.
+        const int origin_x =
+            game.rules.view == ViewLayout::original_frame
+                ? 0
+                : std::max((frame.layout.world_view.width - original_view_width) / 2, 0);
+        const int origin_y =
+            game.rules.view == ViewLayout::original_frame
+                ? 0
+                : std::max((frame.layout.world_view.height - original_view_height) / 2, 0);
+        const int window_y = origin_y + game.game_over.window_y;
+        const int wipe_width = frame.layout.world_view.width;
+        const int wipe_bottom = frame.layout.world_view.height;
+        for (int y = window_y; y < wipe_bottom; y += tile_size) {
+            for (int x = 0; x < wipe_width; x += tile_size) {
                 frame.tiles.push_back({
                     .bank = TileBank::world_background,
                     .layer = DrawLayer::hud,
@@ -340,7 +353,7 @@ void draw_game_windows(RenderFrame& frame, const GameState& game, const content:
             }
         }
         draw_layout(frame, catalog.presentation.game_over, TileBank::world_background,
-                    DrawLayer::hud, 0, game.game_over.window_y);
+                    DrawLayer::hud, origin_x, window_y);
     }
     if (game.death.stage == DeathStage::time_up) {
         // The window routine clears the complete bottom row before placing

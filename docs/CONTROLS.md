@@ -32,9 +32,14 @@ a mouse. F2 is reserved for the packed developer workspace.
 
 Controllers found at startup are claimed by the single local player. SDL add
 and remove events update the assignment, and a newly attached replacement is
-claimed without restarting the game.
+claimed without restarting the game. The Controllers tab provides the same
+manual recovery path as Tetris Modern: after pressing a button to expose a pad
+to the browser, Rescan controllers restarts SDL's browser gamepad subsystem,
+refreshes Gubsy, and claims it for Mario. Its browser, SDL joystick, SDL
+gamepad-mapping, and Gubsy-open counts show which discovery layer rejected a
+controller.
 
 `sml_modern_input` attaches an SDL virtual gamepad and verifies every Game Boy
 button, title-to-campaign controller flow, detach/hot-plug state, both complete
 profiles, active-profile switching, edited-binding behavior, persistence across
-a fresh Gubsy runtime, and reset-to-default behavior.
+a fresh Gubsy runtime, rescan assignment stability, and reset-to-default behavior.

@@ -132,17 +132,20 @@ inspection mode.
 
 Keyboard and controller bindings live in two persistent, switchable profiles.
 Press Start+Select for the controller-navigable editor; F2 opens the packed
-developer workspace. See
+developer workspace and F3 toggles the selected world overlays without opening
+or closing ImGui. See
 [`docs/CONTROLS.md`](docs/CONTROLS.md) for defaults and persistence behavior.
 The final human acceptance routes are specified in
 [`docs/PLAYTEST.md`](docs/PLAYTEST.md).
 
 Keyboard controls are arrows or WASD, Z/Space for jump, X/L/Shift for run,
-Enter for Start, Backspace for Select, Escape to quit, F11 for fullscreen, and
-`+`/`-` for Expanded-view zoom. Standard gamepads use the D-pad, south/east
+Enter for Start, Backspace for Select, Escape to quit, F1/F2 for settings/tester
+tools, F3 for debug overlays, F11 for fullscreen, and `+`/`-` for Expanded-view
+zoom. Standard gamepads use the D-pad, south/east
 face buttons, left trigger for run, right trigger for powerballs, Start, and
-Back. Gubsy stores the binding profile under `data/runtime/`, which remains
-ignored.
+Back. The Controls window also lists detected devices and can rescan controllers
+that a browser exposes only after their first button press. Gubsy stores the
+binding profile under `data/runtime/`, which remains ignored.
 
 In Free Debug view, drag with the middle mouse button to pan through world
 coordinates and use the mouse wheel or `+`/`-` to change zoom. Camera motion is

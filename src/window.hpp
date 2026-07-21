@@ -23,6 +23,7 @@ struct WindowInput {
     bool active{true};
     bool toggle_deployed_tools{};
     bool toggle_tester_tools{};
+    bool toggle_debug_overlays{};
     bool gamepad_changed{};
     int zoom_steps{};
     float pan_x{};

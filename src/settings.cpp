@@ -9,7 +9,7 @@
 namespace sml::settings {
 namespace {
 
-constexpr int current_schema = 6;
+constexpr int current_schema = 7;
 
 bool parse_bool(std::string_view text, bool& value) {
     if (text == "true") {
@@ -165,6 +165,7 @@ Settings original_settings() {
 Settings enhanced_settings() {
     Settings settings = original_settings();
     settings.rules.behavior = BehaviorPreset::enhanced;
+    settings.rules.world = WorldPolicy::expanded_persistent;
     settings.rules.enhancements = enhancements_for(settings.rules.behavior);
     return settings;
 }
@@ -227,11 +228,30 @@ bool load(const std::filesystem::path& path, Settings& settings, std::string& er
     if (schema < 6)
         loaded.rules.camera_follow = CameraFollow::centered;
 
+    // Schema seven makes the modern browser/desktop profile genuinely modern:
+    // expanded views use persistent world actors, and interpolated presentation
+    // may run at the compositor's refresh rate up to 240 Hz. Repair profiles
+    // written with the former inherited defaults while preserving explicit
+    // Original behavior and original-frame presentation.
+    if (schema < 7) {
+        if (loaded.rules.behavior == BehaviorPreset::enhanced &&
+            loaded.rules.view != ViewLayout::original_frame &&
+            loaded.rules.world == WorldPolicy::original_streaming) {
+            loaded.rules.world = WorldPolicy::expanded_persistent;
+        }
+        if (loaded.motion_interpolation && loaded.render_rate_limit == 60)
+            loaded.render_rate_limit = 240;
+    }
+
     // Schema zero predated the explicit Custom label. Any granular mismatch
     // is migrated to Custom without conflating world or view policy.
     const Enhancements expected = enhancements_for(loaded.rules.behavior);
     if (loaded.rules.enhancements != expected)
         loaded.rules.behavior = BehaviorPreset::custom_rules;
+
+    // Zoom is a per-run viewing tool, not a durable preference. Older files
+    // remain readable, but every launch starts from the clean 5x 720p scale.
+    loaded.rules.zoom = default_expanded_zoom;
     settings = loaded;
     return true;
 }
@@ -256,7 +276,6 @@ bool save(const std::filesystem::path& path, const Settings& settings, std::stri
            << "view=" << name(settings.rules.view) << '\n'
            << "camera_follow=" << name(settings.rules.camera_follow) << '\n'
            << "backtracking=" << name(settings.rules.backtracking) << '\n'
-           << "zoom=" << settings.rules.zoom << '\n'
            << "renderer=" << name(settings.renderer) << '\n';
     write_bool(output, "motion_interpolation", settings.motion_interpolation);
     output << "render_rate_limit=" << settings.render_rate_limit << '\n';

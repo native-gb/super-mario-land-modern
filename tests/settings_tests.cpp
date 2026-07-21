@@ -35,6 +35,7 @@ void round_trip_every_independent_axis() {
     assert(sml::settings::save(path, expected, error));
     sml::settings::Settings actual;
     assert(sml::settings::load(path, actual, error));
+    expected.rules.zoom = sml::default_expanded_zoom;
     assert(actual == expected);
     std::filesystem::remove_all(root, ignored);
 }
@@ -73,7 +74,7 @@ void schema_zero_granular_rules_migrate_to_custom() {
     assert(migrated.rules.behavior == sml::BehaviorPreset::custom_rules);
     assert(migrated.rules.world == sml::WorldPolicy::expanded_persistent);
     assert(migrated.rules.view == sml::ViewLayout::fullscreen);
-    assert(migrated.rules.zoom == 0.5F);
+    assert(migrated.rules.zoom == sml::default_expanded_zoom);
     assert(migrated.rules.enhancements.airborne_reversal);
     std::error_code ignored;
     std::filesystem::remove(path, ignored);
@@ -145,7 +146,7 @@ void schema_three_defaults_to_bounded_gpu_presentation() {
     std::string error;
     assert(sml::settings::load(path, migrated, error));
     assert(migrated.renderer == sml::video::RenderBackend::gpu_atlas);
-    assert(migrated.motion_interpolation && migrated.render_rate_limit == 60 && migrated.vsync);
+    assert(migrated.motion_interpolation && migrated.render_rate_limit == 240 && migrated.vsync);
     std::error_code ignored;
     std::filesystem::remove(path, ignored);
 }
@@ -170,6 +171,29 @@ void schema_five_adopts_centered_camera_default() {
     std::filesystem::remove(path, ignored);
 }
 
+void schema_six_repairs_the_inherited_modern_profile() {
+    const std::filesystem::path path =
+        std::filesystem::temp_directory_path() / "sml-modern-schema-six-settings.cfg";
+    {
+        std::ofstream output(path);
+        output << "schema=6\n"
+               << "behavior=enhanced\n"
+               << "world=original\n"
+               << "view=expanded\n"
+               << "camera_follow=centered\n"
+               << "zoom=5\n"
+               << "motion_interpolation=true\n"
+               << "render_rate_limit=60\n";
+    }
+    sml::settings::Settings migrated;
+    std::string error;
+    assert(sml::settings::load(path, migrated, error));
+    assert(migrated.rules.world == sml::WorldPolicy::expanded_persistent);
+    assert(migrated.render_rate_limit == 240);
+    std::error_code ignored;
+    std::filesystem::remove(path, ignored);
+}
+
 void behavior_presets_do_not_change_infinite_lives() {
     sml::settings::Settings settings;
     settings.rules.infinite_lives = true;
@@ -183,12 +207,17 @@ void behavior_presets_do_not_change_infinite_lives() {
 
 int main() {
     const sml::settings::Settings defaults = sml::settings::original_settings();
-    assert(defaults.rules.view == sml::ViewLayout::expanded_follow && defaults.rules.zoom == 5.0F &&
+    assert(defaults.rules.view == sml::ViewLayout::expanded_follow &&
+           defaults.rules.zoom == sml::default_expanded_zoom &&
            !defaults.fullscreen && defaults.renderer == sml::video::RenderBackend::gpu_atlas &&
-           defaults.motion_interpolation && defaults.render_rate_limit == 60 && defaults.vsync &&
+           defaults.motion_interpolation && defaults.render_rate_limit == 240 && defaults.vsync &&
            defaults.suspend_when_inactive &&
            defaults.rules.camera_follow == sml::CameraFollow::centered &&
            defaults.rules.backtracking == sml::BacktrackingPolicy::allowed);
+    const sml::settings::Settings modern = sml::settings::enhanced_settings();
+    assert(modern.rules.behavior == sml::BehaviorPreset::enhanced &&
+           modern.rules.world == sml::WorldPolicy::expanded_persistent &&
+           modern.motion_interpolation && modern.render_rate_limit == 240);
     static_assert(sml::video::effective_render_rate(false, 240) == 60);
     static_assert(sml::video::effective_render_rate(true, 240) == 240);
     round_trip_every_independent_axis();
@@ -198,6 +227,7 @@ int main() {
     schema_two_enhanced_rules_gain_independent_block_actors();
     schema_three_defaults_to_bounded_gpu_presentation();
     schema_five_adopts_centered_camera_default();
+    schema_six_repairs_the_inherited_modern_profile();
     behavior_presets_do_not_change_infinite_lives();
     return 0;
 }

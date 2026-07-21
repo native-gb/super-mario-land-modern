@@ -21,8 +21,10 @@ block contents, authored spawn points, activation thresholds, territory bounds,
 lifecycle labels, active actor bounds, Mario contact bounds, terrain probes,
 pipe and room identity, the current view, and the faithful 160-pixel Original
 stream observation. Launching with `--tools` enables the trigger, territory,
-and lifecycle set initially; every overlay remains an observer and free-camera
-motion cannot affect it.
+and lifecycle set initially. Selected overlays remain above gameplay when F1 or
+F2 hides every tool window, while ImGui windows remain above the overlays. F3
+toggles the selected set without changing any individual selection. Every
+overlay remains an observer and free-camera motion cannot affect it.
 
 The game inspector exposes campaign flow, complete player movement and
 jump/smooth-fall state, frame and timer cadence, vehicle state, camera values,
@@ -33,6 +35,22 @@ every authored pipe route. The content pane reports the supported ROM hashes,
 decoded catalog counts, per-level source byte totals, and actor provenance. The
 audio pane reports channel meters and permits direct audition of all decoded
 music and effect families.
+
+Authored overlay labels use `W<world>-<stage>:R<record> E<entity>`. The spawn
+record and entity ID are deterministic across level reloads, and an authored
+actor keeps them through replacement and defeat scripts. Runtime children use
+the visibly separate `dyn E...` range.
+
+## Future linked actor inspection
+
+The entity table and world overlays currently expose the same stable identity,
+but they are not interactively linked. A future inspector pass should allow a
+row to be selected or filtered, highlight both that live actor and its authored
+spawn/territory in-world, and provide a copy button for one compact diagnostic
+record. That record should include the human level/record label, stable entity
+ID, current and authored actor IDs, position and home, lifecycle, entrance,
+parent, visibility, trigger, and territory. This is tooling only; it must not
+change simulation or become a prerequisite for per-spawn policy data.
 
 ## Deterministic replay
 

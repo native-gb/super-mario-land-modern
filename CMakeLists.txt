@@ -127,7 +127,7 @@ if(SML_MODERN_BUILD_EXECUTABLE)
     else()
         FetchContent_Declare(gubsy
             GIT_REPOSITORY https://github.com/wegfawefgawefg/gubsy.git
-            GIT_TAG 3d56601eba4fb3d8e67ac4499f831fd069883e51)
+            GIT_TAG c5e8140d14ff7f92da2f83e2d71e3208bae2b575)
         FetchContent_MakeAvailable(gubsy)
         set(SML_MODERN_GUBSY_DIR "${gubsy_SOURCE_DIR}")
     endif()

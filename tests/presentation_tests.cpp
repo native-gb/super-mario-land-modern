@@ -318,6 +318,19 @@ int main() {
            game_over_frame.tiles.back().layer == sml::video::DrawLayer::hud &&
            game_over_frame.tiles.back().y == 143.0F);
 
+    game_over.rules.view = sml::ViewLayout::fullscreen;
+    game_over.rules.zoom = 5.0F;
+    sml::configure_camera(game_over.camera, game_over.rules, 1280, 720);
+    const sml::video::RenderFrame wide_game_over_frame =
+        sml::video::compose_frame(game_over, catalog);
+    expect(wide_game_over_frame.layout.world_view.width == 256 &&
+           wide_game_over_frame.tiles.back().x == 200.0F &&
+           wide_game_over_frame.tiles.back().y == 143.0F &&
+           std::ranges::any_of(wide_game_over_frame.tiles, [](const sml::video::DrawTile& tile) {
+               return tile.layer == sml::video::DrawLayer::hud && tile.tile == 0x2C &&
+                      tile.x == 248.0F && tile.y == 143.0F;
+           }));
+
     sml::GameState time_up;
     sml::start_game(time_up, resources);
     expect(sml::start_level(time_up, 0));

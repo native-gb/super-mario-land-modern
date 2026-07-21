@@ -103,8 +103,29 @@ bool draw_display(DebugUi& ui, settings::Settings& settings, const video::FrameL
         settings.rules.view = static_cast<ViewLayout>(view);
         changed = true;
     }
-    if (settings.rules.view != ViewLayout::original_frame)
-        changed |= ImGui::SliderFloat("Zoom", &settings.rules.zoom, 0.125F, 8.0F, "%.3f");
+    if (settings.rules.view != ViewLayout::original_frame) {
+        ImGui::TextUnformatted("Zoom");
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth(-75.0F);
+        if (settings.rules.view == ViewLayout::free_debug) {
+            changed |= ImGui::SliderFloat("##zoom", &settings.rules.zoom, 0.125F, 8.0F, "%.3f");
+        } else {
+            int zoom = std::clamp(static_cast<int>(settings.rules.zoom + 0.5F), 1, 8);
+            if (settings.rules.zoom != static_cast<float>(zoom)) {
+                settings.rules.zoom = static_cast<float>(zoom);
+                changed = true;
+            }
+            if (ImGui::SliderInt("##zoom", &zoom, 1, 8, "%dx")) {
+                settings.rules.zoom = static_cast<float>(zoom);
+                changed = true;
+            }
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Default##zoom") && settings.rules.zoom != default_expanded_zoom) {
+            settings.rules.zoom = default_expanded_zoom;
+            changed = true;
+        }
+    }
     if (settings.rules.view != ViewLayout::original_frame &&
         settings.rules.view != ViewLayout::free_debug) {
         int follow = static_cast<int>(settings.rules.camera_follow);
@@ -487,7 +508,7 @@ bool draw_debug_ui(DebugUi& ui, ControlsMenu& controls, GameState& game,
                                      ? "Native SML Modern Settings###SmlModernTools"
                                      : "Native SML Modern Tester###SmlModernTools";
     if (ImGui::Begin(launcher_title, &ui.visible)) {
-        ImGui::TextDisabled("F1: settings  |  F2: tester tools");
+        ImGui::TextDisabled("F1: settings  |  F2: tester tools  |  F3: overlays");
         if (ui.layout == ToolLayout::tester) {
             ImGui::SeparatorText("Workspace");
             if (ImGui::Button("Settings (F1)"))
@@ -509,6 +530,7 @@ bool draw_debug_ui(DebugUi& ui, ControlsMenu& controls, GameState& game,
         if (ImGui::Begin("Debug Tools", &ui.debug_tools_window,
                          ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::Checkbox("Debug overlays", &ui.overlays_window);
+            ImGui::Checkbox("Show selected overlays (F3)", &ui.overlays_visible);
             ImGui::Separator();
             ImGui::Checkbox("Game inspector", &ui.state_window);
             ImGui::Checkbox("Level, actors, and collision", &ui.entities_window);
@@ -559,7 +581,6 @@ bool draw_debug_ui(DebugUi& ui, ControlsMenu& controls, GameState& game,
     draw_audio(ui, audio);
     draw_replay(ui, replay);
     draw_setup(ui, game);
-    draw_debug_overlays(ui.overlays, game, frame_layout);
     return changed;
 }
 

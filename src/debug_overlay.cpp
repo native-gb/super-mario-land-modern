@@ -143,8 +143,11 @@ void authored_overlays(ImDrawList& draw, const DebugOverlays& overlays, const Ga
                      IM_COL32(255, 170, 40, 255), 2.0F);
         draw.AddLine({center.x, center.y - 5.0F}, {center.x, center.y + 5.0F},
                      IM_COL32(255, 170, 40, 255), 2.0F);
-        char label[24];
-        std::snprintf(label, sizeof(label), "%u:%02X", entity.spawn.record, entity.authored_actor);
+        char label[48];
+        std::snprintf(label, sizeof(label), "W%u-%u:R%u E%u %02X",
+                      static_cast<unsigned>(entity.spawn.level / 3U + 1U),
+                      static_cast<unsigned>(entity.spawn.level % 3U + 1U), entity.spawn.record,
+                      entity.id.value, entity.authored_actor);
         draw.AddText({center.x + 5.0F, center.y}, IM_COL32(255, 170, 40, 255), label);
     }
 }
@@ -180,9 +183,17 @@ void entity_overlays(ImDrawList& draw, const DebugOverlays& overlays, const Game
         if (overlays.collisions)
             draw.AddRect(left, right, IM_COL32(255, 70, 180, 230), 0.0F, 0, 1.5F);
         if (overlays.lifecycles) {
-            char label[32];
-            std::snprintf(label, sizeof(label), "%u:%02X/%d", entity.id.value, entity.actor,
-                          static_cast<int>(entity.lifecycle));
+            char label[64];
+            if ((entity.id.value & 0x8000'0000U) == 0) {
+                std::snprintf(label, sizeof(label), "W%u-%u:R%u E%u %02X/%d",
+                              static_cast<unsigned>(entity.spawn.level / 3U + 1U),
+                              static_cast<unsigned>(entity.spawn.level % 3U + 1U),
+                              entity.spawn.record, entity.id.value, entity.actor,
+                              static_cast<int>(entity.lifecycle));
+            } else {
+                std::snprintf(label, sizeof(label), "dyn E%u %02X/%d", entity.id.value,
+                              entity.actor, static_cast<int>(entity.lifecycle));
+            }
             draw.AddText(left, lifecycle_color(entity.lifecycle), label);
         }
     }
@@ -260,7 +271,9 @@ void draw_debug_overlays(const DebugOverlays& overlays, const GameState& game,
         !overlays.player_contacts && !overlays.terrain_probes) {
         return;
     }
-    ImDrawList& draw = *ImGui::GetForegroundDrawList();
+    // The game has already been drawn by SDL. ImGui's background list keeps
+    // diagnostics above gameplay while ordinary tool windows remain legible.
+    ImDrawList& draw = *ImGui::GetBackgroundDrawList();
     const OverlayTransform view = transform(game, layout);
     terrain_overlay(draw, overlays, game, view);
     authored_overlays(draw, overlays, game, view);

@@ -13,7 +13,7 @@ struct Settings {
     bool fullscreen{};
     video::RenderBackend renderer{video::RenderBackend::gpu_atlas};
     bool motion_interpolation{true};
-    int render_rate_limit{60};
+    int render_rate_limit{240};
     bool vsync{true};
     bool suspend_when_inactive{true};
     int control_profile{};

@@ -21,6 +21,7 @@ struct DebugUi {
     bool visible{};
     bool debug_tools_window{};
     bool overlays_window{};
+    bool overlays_visible{true};
     bool display_window{true};
     bool paused{};
     bool step{};

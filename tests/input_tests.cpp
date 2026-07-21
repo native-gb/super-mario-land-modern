@@ -281,6 +281,14 @@ int main() {
         require(assigned(runtime, static_cast<int>(gamepad.id)),
                 "hot-plugged gamepad was not assigned");
 
+        // The browser exposes some controllers only after its first physical
+        // button press. The Controls-tab rescan must retain and reclaim every
+        // pad once SDL can see it.
+        gubsy_refresh_gamepads(runtime);
+        sml::assign_unclaimed_gamepads(runtime);
+        require(assigned(runtime, static_cast<int>(gamepad.id)),
+                "controller rescan lost the player assignment");
+
         verify_button(runtime, gamepad, SDL_GAMEPAD_BUTTON_DPAD_LEFT, sml::HostAction::left);
         verify_button(runtime, gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, sml::HostAction::right);
         verify_button(runtime, gamepad, SDL_GAMEPAD_BUTTON_DPAD_UP, sml::HostAction::up);

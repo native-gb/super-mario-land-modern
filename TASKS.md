@@ -169,6 +169,10 @@ applicable behavior, content, tests, presentation, and integration gates pass.
 - [x] Audio channels, voices, meters, and audition.
 - [x] Replay record/playback, pause, single-step, and explicit state setup.
 - [x] Policy/rules identity in deterministic replay metadata.
+- [ ] Add linked actor inspection: select/filter a live entity row, highlight
+  its authored spawn and current territory in-world, and copy one compact
+  diagnostic record containing stable entity/spawn IDs, actor state, position,
+  lifecycle, entrance, parent, and territory.
 
 ## Final gates
 
@@ -227,6 +231,6 @@ in order so one presentation correction cannot conceal another.
   source before reproducible public deployment.
 - [x] Add SML Modern bundle audit and Chromium GPU/CPU, interpolation,
   visibility, controls, persistence, resize, and fullscreen smoke coverage.
-- [ ] Pass native, sanitizer, clean-checkout, WASM, and browser release gates.
+- [x] Pass native, sanitizer, clean-checkout, WASM, and browser release gates.
 - [ ] Obtain qualified IP review before marking the public catalog entry
   playable.
